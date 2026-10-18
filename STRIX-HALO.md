@@ -25,6 +25,10 @@
     * [Option 2: Asymmetric Task Routing (Small Model on the Mac, Big Model on Strix Halo)](#option-2-asymmetric-task-routing-small-model-on-the-mac-big-model-on-strix-halo)
     * [Option 3: Model Sharding Across Both Machines (llama.cpp RPC)](#option-3-model-sharding-across-both-machines-llamacpp-rpc)
   * [vLLM on ROCm (for Concurrent/Throughput Workloads)](#vllm-on-rocm-for-concurrentthroughput-workloads)
+  * [Strata on gfx1151 (Strix Halo)](#strata-on-gfx1151-strix-halo)
+    * [Building It](#building-it)
+    * [What's On by Default, and What Isn't](#whats-on-by-default-and-what-isnt)
+    * [Measured (Ryzen AI Max+ 395, 128GB, gfx1151)](#measured-ryzen-ai-max-395-128gb-gfx1151)
   * [Using the NPU (XDNA2)](#using-the-npu-xdna2)
     * [Requirements](#requirements)
     * [Installing FastFlowLM via Lemonade](#installing-fastflowlm-via-lemonade)
@@ -440,6 +444,63 @@ Notes:
 - `--gpu-memory-utilization 0.90` — a bit more conservative than the container's own default (0.95); this matches the 128GB reference systems these container images were built against, so 0.95 is also fine to try once you've confirmed stability at 0.90.
 - First request after starting the server is slow (Triton kernel compilation); subsequent requests use the cache at `~/.cache/vllm/`.
 - This exposes the same OpenAI-compatible `/v1/chat/completions` API as everything else in [RUNTIMES.md](./RUNTIMES.md) — point any tool from [CLI.md](./CLI.md) at `http://localhost:8000/v1`.
+
+## Strata on gfx1151 (Strix Halo)
+
+[Strata](https://github.com/Niko1221/Strata) (see [RUNTIMES.md — Strata Installation](./RUNTIMES.md#strata-installation) for what it is and the generic install path) is a third MoE-tiering engine alongside llama.cpp and vLLM above, purpose-built for one model: [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next) (125B total, 24,576 experts, 10 active per token). Unlike the generic Linux path in RUNTIMES.md, gfx1151 support is **source-build-only and marked experimental** by the project — but it is not a guess: Strata's own maintainers built and measured it on a Ryzen AI Max+ 395, 128GB box running Ubuntu 26.04 — the same model-class machine as this repo's BosGameM5, right down to the memory size.
+
+**Status and detection.** From Strata 0.1.40, `setup.sh` recognizes an 8060S/8050S/8040S by PCI id (`1002:1586`) and exactly `gfx1151` — a Strix Point (gfx1150), Krackan (gfx1152), or Phoenix/Hawk Point (gfx1103) iGPU is correctly identified and **not** treated as this chip. On Linux, setup compiles for gfx1151 itself; the by-hand steps below are the same thing done manually. The Windows prebuilt zip has carried gfx1151 code since 0.1.40 but is untested there. Setup sizes the GPU's usable memory as the BIOS carve-out plus the GTT pool (per [Sizing the GTT Aperture for 128GB](#sizing-the-gtt-aperture-for-128gb) above) and recommends Unsloth's UD-IQ4_XS from about 80GB of memory — it changes no BIOS/kernel setting itself, so the GRUB/GTT work above is still a prerequisite, not something Strata handles for you.
+
+**Unified-memory handling differs from a discrete AMD card:** `device_free_bytes()` — the figure `--expert-cache auto` sizes against — counts `MemAvailable` minus a 6GiB system reserve (`STRATA_UMA_HEADROOM_GIB` to change it) rather than only `MemFree`, specifically for integrated GPUs on Linux. For a model with a fixed RAM budget (UD-IQ4_XS, UD-Q4_K_XL), setup passes an explicit `--expert-cache N` (RAM minus 24GB minus the budget) instead of `auto` — `auto` alone caused a global OOM on a 128GB box with a desktop open (project issue #1715).
+
+### Building It
+
+```bash
+# 1. ROCm 7.14.1 for gfx1151, from AMD's TheRock builds (no root needed)
+mkdir -p ~/rocm && cd ~/rocm
+curl -LO https://repo.amd.com/rocm/tarball-multi-arch/therock-dist-linux-gfx1151-7.14.1.tar.gz
+mkdir install && tar -xzf therock-dist-linux-gfx1151-7.14.1.tar.gz -C install
+export SDK=$HOME/rocm/install
+export ROCM_PATH=$SDK HIP_PATH=$SDK HIP_PLATFORM=amd
+export PATH=$SDK/bin:$SDK/lib/llvm/bin:$PATH
+export LD_LIBRARY_PATH=$SDK/lib:$SDK/lib/rocm_sysdeps/lib:$SDK/lib/llvm/lib:${LD_LIBRARY_PATH:-}
+
+# 2. The engine itself
+git clone https://github.com/Niko1221/Strata.git && cd Strata
+cmake -S . -B build-halo -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_PREFILL_MMQ=ON \
+  -DCMAKE_HIP_ARCHITECTURES=gfx1151 \
+  -DCMAKE_HIP_COMPILER=$SDK/lib/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=$SDK \
+  "-DCMAKE_PREFIX_PATH=$SDK;$SDK/lib/rocm_sysdeps;$SDK/lib/llvm" \
+  "-DCMAKE_HIP_FLAGS=--rocm-path=$SDK --rocm-device-lib-path=$SDK/lib/llvm/amdgcn/bitcode"
+cmake --build build-halo --target strata -j 8   # ~25 minutes the first time
+
+# 3. The prompt-GEMM tuning table (without it, prompts fall back to plain hipBLAS and are slower)
+export STRATA_HIPBLASLT_TUNING=$PWD/tools/hip/gfx1151-hipblaslt-100401.txt
+```
+Needs CMake 3.24+, Ninja, git, and a C++ host toolchain (`sudo apt install build-essential cmake ninja-build git`); your user needs `render`/`video` group membership for `/dev/kfd`, the same requirement [ROCm Installation](#rocm-installation) above already covers for llama.cpp. `gfx1151` is "unvalidated" in the build's own output (expect a warning, not an error). The tuning table is version-gated — it's accepted only when its header names the exact architecture and hipBLASLt version installed, and the engine says so at startup. Then run `strata` with the same arguments as on any other card — the model packs, `--serve`, and the settings in the project's `docs/DETAILS.md`.
+
+### What's On by Default, and What Isn't
+
+The engine ships a table of gfx1151-specific kernel switches (gated-delta-net lanes, WMMA attention/scorer kernels, packed decode layouts, a second HIP stream for the shared expert) that the maintainers verified are **byte-identical** to the portable path across 4K/32K/64K context and four model sizes — they change speed, not output. `STRATA_GFX1151_DEFAULTS=0` disables the whole table if you need to isolate a regression.
+
+A second tier of switches (`STRATA_PF_FUSED=1`, `STRATA_PF_GEMM=1`, `STRATA_HC_UPMIX=1`, `STRATA_PA_FAST=1`, `STRATA_HIP_WMMA=1`, `STRATA_SELECT_WMMA=1`, `STRATA_HC_Q8=1`) is opt-in because it **does** round differently (a different summation order) — the maintainers' own measured first-token KL divergence against the default path was small (mean 0.003-0.009 across 12 natural-text prompts, same top-1 token in all 12) but it's a real tradeoff, not free. Their "fast configuration" turns all of them on; see the project's [`docs/STRIX_HALO.md`](https://github.com/Niko1221/Strata/blob/main/docs/STRIX_HALO.md) for the complete switch-by-switch breakdown and the exact numbers if you want to reproduce the KL check yourself before adopting it.
+
+### Measured (Ryzen AI Max+ 395, 128GB, gfx1151)
+
+With the full fast configuration plus `--spec 4 --mtp --lookup-chain 3 --mtp-q4 all --prefill 16384`, int8 KV cache, every expert resident in unified memory (no SSD streaming needed at this RAM size):
+
+| Model | Context | Prompt tok/s | Output tok/s |
+|---|---|---|---|
+| UD-IQ4_XS | 8K | ~1,290 | ~53-54 |
+| UD-IQ4_XS | 128K | ~1,300-1,320 | ~51-53 |
+| UD-Q4_K_XL | 8K | ~1,100-1,170 | ~50-53 |
+| IQ3_S | 8K | ~1,240-1,280 | ~59-60 |
+| IQ3_XXS | 128K | ~1,250 | ~50-51 |
+
+These are the project's own interleaved A/B measurements (median of 3-4 runs per cell), not independently reproduced on this repo's own BosGameM5 — treat them as a strong prior for this hardware class, not a guarantee for this exact box, the same caution [ORCHESTRATION.md's troubleshooting section](./ORCHESTRATION.md#troubleshooting-and-gotchas) already applies to the GS63-specific numbers there. For context, these output rates are roughly **in line with `qwen3-coder-next`'s 42-50 tok/s** already measured on this box (see [ORCHESTRATION.md — Choosing the Model](./ORCHESTRATION.md#choosing-the-model-reading-the-prompt-is-the-bottleneck)) and well above the dense `qwen3.8-27b`'s ~16 tok/s — worth benchmarking directly against both before replacing either in the heavy-reasoning slot.
+
+For more information, see [RUNTIMES.md — Strata Installation](./RUNTIMES.md#strata-installation) and the project's own [`docs/STRIX_HALO.md`](https://github.com/Niko1221/Strata/blob/main/docs/STRIX_HALO.md).
 
 ## Using the NPU (XDNA2)
 

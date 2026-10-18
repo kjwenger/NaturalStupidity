@@ -55,6 +55,12 @@
     * [Running Models / OpenAI-Compatible API (Colibri)](#running-models--openai-compatible-api-colibri)
   * [FreeToken Installation](#freetoken-installation)
     * [Running Models / OpenAI-Compatible API (FreeToken)](#running-models--openai-compatible-api-freetoken)
+  * [Strata Installation](#strata-installation)
+    * [What Strata Needs](#what-strata-needs)
+    * [Installing Strata](#installing-strata)
+    * [Picking a Model Size (Strata)](#picking-a-model-size-strata)
+    * [Running Models / OpenAI- and Anthropic-Compatible API (Strata)](#running-models--openai--and-anthropic-compatible-api-strata)
+  * [Comparing Colibri, FreeToken, and Strata](#comparing-colibri-freetoken-and-strata)
   * [Magnitude Installation](#magnitude-installation)
     * [Service Management (Magnitude)](#service-management-magnitude)
     * [Models and Catalog (Magnitude)](#models-and-catalog-magnitude)
@@ -965,6 +971,99 @@ curl http://127.0.0.1:1919/v1/chat/completions \
 It also exposes an Anthropic-compatible endpoint alongside the OpenAI one, per the project's own description — check `docs/cli.md` in the repo for exact routes if you're on supported (NVIDIA) hardware and want to wire it into [Claude CLI](./CLI.md#claude-cli).
 
 Apache 2.0 licensed. For more information, visit the [FreeToken GitHub repository](https://github.com/FlashML-org/FreeToken).
+
+## Strata Installation
+
+[Strata](https://github.com/Niko1221/Strata) (MIT license, 27k+ stars) is a third edge-native MoE engine in the same category as [Colibri](#colibri-installation) and [FreeToken](#freetoken-installation) above, but with an opposite design choice: instead of supporting many MoE architectures, it supports **exactly one model**, [Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next) (125B total parameters, 24,576 routed experts, 10 active per token), and tunes the whole engine around it. The payoff for that narrowness is depth: per-architecture kernels, a built-in speculative-decoding helper model ("guess, then check" — a small model drafts, the full model verifies all the drafted tokens at once, 1.6-1.8x faster for the same output), and hardware-specific default tuning tables rather than one generic fallback path.
+
+Like Colibri's "AI memory multitiering," Strata splits the model's experts across tiers — the busiest few thousand on the GPU, all 24,576 in RAM, a lookup table on the SSD — but a GPU is **required** here, unlike Colibri where it's optional.
+
+### What Strata Needs
+
+| | |
+|---|---|
+| **GPU (officially supported)** | NVIDIA RTX 20/30/40/50 series, or AMD Radeon RX 7900 XT/XTX, RX 7800 XT/7700 XT, RX 9060 XT, RX 9070/9070 XT, Radeon AI PRO R9700, RX 6800/6900 — 12GB VRAM or more |
+| **RAM** | 32GB minimum; 64GB runs every model size |
+| **Disk** | ~80GB free, SSD strongly recommended (first start is much faster) |
+| **OS** | Windows 10/11 or Linux (native, ready-made engine); Apple Silicon and Strix Halo via source build, see below |
+
+Older/unofficial hardware runs through opt-in, community-maintained paths in the project's own [`docs/OLDER_GPUS.md`](https://github.com/Niko1221/Strata/blob/main/docs/OLDER_GPUS.md) — notably **Pascal cards including the GTX 10 series** (compute capability 6.1, the same CUDA-12/CUDA-13 split this repo's [ORCHESTRATION.md GS63 section](./ORCHESTRATION.md#pin-cuda-12x--cuda-13-dropped-pascal) already covers for llama.cpp), RDNA1/RDNA2 AMD cards (gfx1010-gfx1030), and Instinct MI50/MI60. None of those paths has a report from a card as small as 6GB — the project's own floor guidance ("12GB VRAM or more... a 2GB GT 1030 cannot hold any of the model") puts a 6GB card well below anything measured; theoretically reachable, not shown to be usable.
+
+### Installing Strata
+
+**Windows:** download/unzip the [repo archive](https://github.com/Niko1221/Strata/archive/refs/heads/main.zip) (or `git clone`), then double-click `START-HERE.bat`.
+
+**Linux:**
+```bash
+git clone https://github.com/Niko1221/Strata && cd Strata
+./setup.sh
+```
+
+**macOS (Apple Silicon M1-M5, macOS 15+):**
+```bash
+xcode-select --install   # Command Line Tools only, not full Xcode
+cd Strata && ./setup.sh  # builds the Metal engine from source, ~1-15 minutes
+```
+
+Either script detects your GPU/RAM/disk, recommends a model size, downloads it (~70-84GB), and starts the server at `http://127.0.0.1:8080`. **The PC can be slow or unresponsive for 1-3 minutes on first start** while 35-55GB loads into RAM and part of it is locked for the GPU — this is expected, not a hang; don't close the window. Re-running the same script on a later boot starts immediately with nothing re-downloaded; `UPDATE.bat` / `./update.sh` updates without starting.
+
+An AI coding assistant can also drive the whole setup: point it at the repo's `docs/AI_SETUP.md` and let it detect hardware and install — the project ships an [MCP server](https://github.com/Niko1221/Strata/blob/main/docs/MCP_SERVER.md) for exactly this, so a harness can install, start, and stop Strata as a tool call rather than a shell script.
+
+**Strix Halo (gfx1151):** needs a source build via ROCm/HIP, not the generic Linux path above — see [STRIX-HALO.md — Strata on gfx1151](./STRIX-HALO.md#strata-on-gfx1151-strix-halo), where the project's own maintainers measured it on hardware identical in class to this repo's BosGameM5 (a 128GB Ryzen AI Max+ 395 box).
+
+### Picking a Model Size (Strata)
+
+The installer recommends a size by your RAM; every size is the same Qwen3.8-Flash-Next model at a different compression level:
+
+| Your RAM | Recommended | Notes |
+|---|---|---|
+| 32GB | Coder | half the experts removed; 91% of the full model's SWE-bench Verified score per the project's own measurement; weaker outside code, including CJK text |
+| 48GB | IQ2_XS (or Q2_0, fastest) | the larger sizes don't fit |
+| 64GB | IQ2_XS (recommended), IQ3_XXS, or IQ3_S | every size fits; IQ3_S is the best quality and the slowest |
+| 96GB+ | IQ3_S, or Unsloth's UD-IQ4_XS (~4-bit) | room for the largest sizes alongside everything else open |
+
+### Running Models / OpenAI- and Anthropic-Compatible API (Strata)
+
+```bash
+curl http://127.0.0.1:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "qwen3.8-flash-next", "messages": [{"role": "user", "content": "Hello!"}]}'
+```
+
+**Both an OpenAI and a native Anthropic route are served on the same port** — the same no-translation-proxy advantage Colibri has above:
+```bash
+export OPENAI_API_BASE=http://127.0.0.1:8080/v1
+export OPENAI_API_KEY=strata   # ignored unless --api-key was set at startup
+```
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8080   # Claude CLI — no LiteLLM translation needed
+```
+Codex CLI and other OpenAI Responses API clients use `/v1/responses` on the same port.
+
+Other usage notes:
+- **Thinking effort** (`off`/`low`/`medium`/`high`) is set in the chat UI's menu or a client's "reasoning effort" field — `off` is fastest, `high` is best for hard problems.
+- **Remote/LAN access:** `START-HERE.bat --setup --host 0.0.0.0 --api-key <secret>` (or the Linux/Mac equivalent) — always set a key when doing this, the same caution this repo already gives for LM Studio's lack of built-in auth in [ORCHESTRATION.md — How It's Wired](./ORCHESTRATION.md#how-its-wired).
+- **Concurrency:** one request at a time by default; setting `"parallel": 2` in the model's config answers more at once, at a per-answer speed cost — the same trade LM Studio's `numParallelSessions` makes in [ORCHESTRATION.md's prompt-reading section](./ORCHESTRATION.md#choosing-the-model-reading-the-prompt-is-the-bottleneck).
+- **Long prompts:** the first message of a session reads in full (~1 minute per 30,000 tokens); follow-ups in the same session are fast.
+
+For more information, visit the [Strata GitHub repository](https://github.com/Niko1221/Strata).
+
+## Comparing Colibri, FreeToken, and Strata
+
+All three exist to run Mixture-of-Experts models too large to fit entirely in RAM/VRAM — the opposite assumption from every other runtime in this document — by keeping only the busiest experts resident and streaming the rest from a slower tier. Where they differ:
+
+| | Colibri | FreeToken | Strata |
+|---|---|---|---|
+| Model scope | Any MoE architecture — OLMoE (7B) up to GLM-5.2/5.3 (744B), Kimi K3 (2.8T), DeepSeek V4 Flash (284B) | DeepSeek-V4-Flash, Qwen3.6-35B-A3B, GLM-5.2 (290B+) | **One model**: Qwen3.8-Flash-Next (125B) |
+| GPU requirement | Optional — CPU-only works, just slower | Required, NVIDIA only | Required |
+| GPU vendors | NVIDIA, AMD (Vulkan/RADV), Apple Metal | NVIDIA RTX 30/40/50 only (officially) | NVIDIA, AMD (ROCm/HIP), Apple Metal |
+| Strix Halo (gfx1151) | Confirmed path — Vulkan, same backend already used for llama.cpp on this hardware | Not supported; community ROCm fork targets discrete RDNA4 cards only | **Confirmed by the project's own maintainers** on an identical-class 128GB Ryzen AI Max+ 395 box — see [STRIX-HALO.md](./STRIX-HALO.md#strata-on-gfx1151-strix-halo) |
+| Mac Mini-class (16GB) | OLMoE (7B) only | Not supported (NVIDIA-only) | Below every tested floor — the smallest reported Mac config is 32GB, streamed |
+| GS63-class (6GB Pascal) | Could run OLMoE; GPU optional | Not supported (needs Turing/Ampere+) | On the experimental CUDA-12/sm_61 path, but below the project's own recommended 12GB floor and unreported at this size |
+| API surface | OpenAI + native Anthropic `/v1/messages` | OpenAI + Anthropic-compatible (per project docs) | OpenAI + native Anthropic `/v1/messages` + OpenAI Responses API |
+| Maturity | Established, community HF quants exist | 12.5k+ stars, Apache 2.0, active roadmap | ~27k stars, MIT, fast-moving (multiple releases/week), maintainer-reported benchmarks only |
+
+**For this fleet specifically:** Colibri is the most broadly useful of the three right now — it's the only one confirmed to need no new GPU backend on Strix Halo (the same Vulkan path llama.cpp already uses there) and the only one with a real story, even if a weak one, on every machine in the fleet. Strata is the one worth installing deliberately rather than opportunistically: its maintainers measured it on hardware in the same class as this repo's own Strix Halo box, and if Qwen3.8-Flash-Next proves out, it's a purpose-built faster successor to the dense `qwen3.8-27b` already in the heavy-reasoning slot, not a new model family to learn. FreeToken has nothing to offer this fleet until AMD/Apple Silicon support ships. See [ORCHESTRATION.md — Edge MoE Engines Across the Fleet](./ORCHESTRATION.md#edge-moe-engines-colibri--freetoken--strata-across-the-fleet) for the per-machine detail.
 
 ## Magnitude Installation
 

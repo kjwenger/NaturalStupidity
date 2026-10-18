@@ -13,6 +13,7 @@
     * [Option 1: Three Independent Lanes](#option-1-three-independent-lanes)
     * [Option 2: Asymmetric Task Routing via Named Providers](#option-2-asymmetric-task-routing-via-named-providers)
     * [Option 3: Model Sharding — Why Not Here](#option-3-model-sharding--why-not-here)
+  * [Edge MoE Engines (Colibri / FreeToken / Strata) Across the Fleet](#edge-moe-engines-colibri--freetoken--strata-across-the-fleet)
   * [Starting and Supervising the Fleet](#starting-and-supervising-the-fleet)
     * [Should This Be Ansible?](#should-this-be-ansible)
     * [systemd (Strix Halo and the GS63 — Both Linux)](#systemd-strix-halo-and-the-gs63--both-linux)
@@ -141,6 +142,18 @@ Which task goes where is then a manual `/model` switch or a per-task config choi
 - `rpc-server` has no authentication (same caveat as in STRIX-HALO.md) — three machines on the same trusted network is a larger attack surface than two.
 
 Reach for this only if you have one specific model that genuinely doesn't fit even on Strix Halo alone — for everyday use, [Option 1](#option-1-three-independent-lanes) or [Option 2](#option-2-asymmetric-task-routing-via-named-providers) will serve better.
+
+## Edge MoE Engines (Colibri / FreeToken / Strata) Across the Fleet
+
+[RUNTIMES.md — Comparing Colibri, FreeToken, and Strata](./RUNTIMES.md#comparing-colibri-freetoken-and-strata) covers what these three engines are and how they compare to each other in general — all three run Mixture-of-Experts models too large to fit entirely in RAM/VRAM by streaming inactive experts from a slower tier, the opposite assumption from every runtime in [the three-machine table above](#the-three-machines-at-a-glance). This section is specifically about where each one does or doesn't fit this fleet's three machines.
+
+| Machine | Colibri | FreeToken | Strata |
+|---|---|---|---|
+| Strix Halo (128GB, gfx1151) | **Best fit** — confirmed Vulkan path, no new GPU backend needed beyond what llama.cpp already uses here; GLM-5.2 (744B) needs only 16GB RAM to run on it, so disk space (~372GB) becomes the real gate, not memory | Not supported — no ROCm/APU path; the community fork targets discrete RDNA4 cards only | Experimental but **maintainer-confirmed on an identical-class box** (128GB Ryzen AI Max+ 395) — see [STRIX-HALO.md — Strata on gfx1151](./STRIX-HALO.md#strata-on-gfx1151-strix-halo) for the build and measured numbers |
+| Mac Mini M4 (16GB) | OLMoE (7B) only — no better than what MLX already runs here | Not supported (NVIDIA-only) | Below every tested floor; the smallest reported config is 32GB with SSD streaming, and the project calls smaller Macs untested |
+| GS63 (GTX 1060, 6GB, Pascal) | Could technically run OLMoE, GPU optional — but this laptop is already committed to [embeddings/STT duty](#the-more-realistic-role-embeddings-and-speech-to-text) | Not supported — needs Turing/Ampere+, nowhere near Pascal | On the experimental CUDA-12/sm_61 path (the same split [documented above](#pin-cuda-12x--cuda-13-dropped-pascal) for llama.cpp), but 6GB is below the project's own 12GB floor and no card this small has a reported benchmark |
+
+**Practical takeaway for this fleet:** install Colibri on Strix Halo first if you want access to frontier-scale MoE models (GLM-5.2/5.3, DeepSeek V4 Flash) this fleet otherwise can't run at all — it needs no new GPU backend here. Treat Strata as a likely upgrade path for the heavy-reasoning slot specifically — it's a faster, purpose-built engine for a model in the same family as the `qwen3.8-27b`/`qwen3-coder-next` already running there — once you've built and benchmarked it against what's already in that slot (see the measured numbers at the STRIX-HALO.md link above). Neither the Mac Mini nor the GS63 gain anything from any of the three; leave them on their current runtimes (MLX/Ollama/LM Studio on the Mac Mini, llama.cpp CUDA on the GS63).
 
 ## Starting and Supervising the Fleet
 
