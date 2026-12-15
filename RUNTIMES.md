@@ -1,74 +1,77 @@
 # Local LLM Runtimes
 
 <!-- TOC -->
-* [Local LLM Runtimes](#local-llm-runtimes)
-  * [LM Studio Installation](#lm-studio-installation)
-    * [macOS](#macos)
-    * [macOS with Homebrew](#macos-with-homebrew)
-    * [Linux](#linux)
-    * [Linux with AppImage](#linux-with-appimage)
-    * [Windows](#windows)
-    * [Recommended Models for LM Studio](#recommended-models-for-lm-studio)
-    * [Recommended Models from Gemini (as of 20206-02-10)](#recommended-models-from-gemini-as-of-20206-02-10)
-    * [Recommended Models from Claude](#recommended-models-from-claude)
-  * [Ollama Installation](#ollama-installation)
-    * [macOS (Ollama)](#macos-ollama)
-    * [macOS with Homebrew (Ollama)](#macos-with-homebrew-ollama)
-    * [Linux (Ollama)](#linux-ollama)
-    * [Windows (Ollama)](#windows-ollama)
-    * [Docker (Ollama)](#docker-ollama)
-    * [Pulling and Running Models (Ollama)](#pulling-and-running-models-ollama)
-  * [MLX Installation (macOS Only)](#mlx-installation-macos-only)
-    * [pip (MLX)](#pip-mlx)
-    * [Homebrew (MLX)](#homebrew-mlx)
-    * [Running Models (MLX)](#running-models-mlx)
-    * [OpenAI-Compatible Server (MLX)](#openai-compatible-server-mlx)
-  * [EXO Installation](#exo-installation)
-    * [macOS (EXO)](#macos-exo)
-    * [macOS App (EXO)](#macos-app-exo)
-    * [Linux (EXO)](#linux-exo)
-    * [Running Models (EXO)](#running-models-exo)
-  * [Lemonade Installation](#lemonade-installation)
-    * [Windows (Lemonade)](#windows-lemonade)
-    * [Linux (Lemonade)](#linux-lemonade)
-    * [macOS (Lemonade)](#macos-lemonade)
-    * [Pulling and Running Models (Lemonade)](#pulling-and-running-models-lemonade)
-    * [OpenAI-Compatible API (Lemonade)](#openai-compatible-api-lemonade)
-  * [Unsloth Studio Installation](#unsloth-studio-installation)
-    * [Unsloth Desktop (Native App)](#unsloth-desktop-native-app)
-    * [Unsloth Studio (Web UI / Server)](#unsloth-studio-web-ui--server)
-    * [Unsloth Core (Python Library, for Fine-Tuning)](#unsloth-core-python-library-for-fine-tuning)
-    * [Running Models / OpenAI-Compatible API (Unsloth)](#running-models--openai-compatible-api-unsloth)
-    * [Sharing Already-Downloaded LM Studio Models with Unsloth Studio](#sharing-already-downloaded-lm-studio-models-with-unsloth-studio)
-    * [Fine-Tuning (Training) — the One Thing This Tool Does That the Others Can't](#fine-tuning-training--the-one-thing-this-tool-does-that-the-others-cant)
-  * [llama.cpp Installation](#llamacpp-installation)
-    * [macOS (llama.cpp)](#macos-llamacpp)
-    * [Linux (llama.cpp)](#linux-llamacpp)
-    * [Windows (llama.cpp)](#windows-llamacpp)
-    * [Running a Model with llama-server](#running-a-model-with-llama-server)
-  * [vLLM Installation](#vllm-installation)
-    * [pip (vLLM)](#pip-vllm)
-    * [Docker (vLLM)](#docker-vllm)
-    * [Running Models / OpenAI-Compatible API (vLLM)](#running-models--openai-compatible-api-vllm)
-  * [Colibri Installation](#colibri-installation)
-    * [Downloading or Converting a Model](#downloading-or-converting-a-model)
-    * [Running Models / OpenAI-Compatible API (Colibri)](#running-models--openai-compatible-api-colibri)
-  * [FreeToken Installation](#freetoken-installation)
-    * [Running Models / OpenAI-Compatible API (FreeToken)](#running-models--openai-compatible-api-freetoken)
-  * [Strata Installation](#strata-installation)
-    * [What Strata Needs](#what-strata-needs)
-    * [Installing Strata](#installing-strata)
-    * [Picking a Model Size (Strata)](#picking-a-model-size-strata)
-    * [Running Models / OpenAI- and Anthropic-Compatible API (Strata)](#running-models--openai--and-anthropic-compatible-api-strata)
-  * [Comparing Colibri, FreeToken, and Strata](#comparing-colibri-freetoken-and-strata)
-  * [Magnitude Installation](#magnitude-installation)
-    * [Service Management (Magnitude)](#service-management-magnitude)
-    * [Models and Catalog (Magnitude)](#models-and-catalog-magnitude)
-    * [OpenAI- and Anthropic-Compatible API (Magnitude)](#openai--and-anthropic-compatible-api-magnitude)
-    * [Connecting to Harnesses (Magnitude)](#connecting-to-harnesses-magnitude)
-    * [Confirmed on Real Hardware: Discovery Doesn't Adopt Arbitrary Local GGUFs](#confirmed-on-real-hardware-discovery-doesnt-adopt-arbitrary-local-ggufs)
-    * [What's Unconfirmed](#whats-unconfirmed)
-<!-- TOC -->
+
+- [Local LLM Runtimes](#local-llm-runtimes)
+  - [LM Studio Installation](#lm-studio-installation)
+    - [macOS](#macos)
+    - [macOS with Homebrew](#macos-with-homebrew)
+    - [Linux](#linux)
+    - [Linux with AppImage](#linux-with-appimage)
+    - [Windows](#windows)
+    - [Recommended Models for LM Studio](#recommended-models-for-lm-studio)
+    - [Recommended Models from Gemini (as of 20206-02-10)](#recommended-models-from-gemini-as-of-20206-02-10)
+    - [Recommended Models from Claude](#recommended-models-from-claude)
+  - [Ollama Installation](#ollama-installation)
+    - [macOS (Ollama)](#macos-ollama)
+    - [macOS with Homebrew (Ollama)](#macos-with-homebrew-ollama)
+    - [Linux (Ollama)](#linux-ollama)
+    - [Windows (Ollama)](#windows-ollama)
+    - [Docker (Ollama)](#docker-ollama)
+    - [Pulling and Running Models (Ollama)](#pulling-and-running-models-ollama)
+  - [MLX Installation (macOS Only)](#mlx-installation-macos-only)
+    - [pip (MLX)](#pip-mlx)
+    - [Homebrew (MLX)](#homebrew-mlx)
+    - [Running Models (MLX)](#running-models-mlx)
+    - [OpenAI-Compatible Server (MLX)](#openai-compatible-server-mlx)
+  - [EXO Installation](#exo-installation)
+    - [macOS (EXO)](#macos-exo)
+    - [macOS App (EXO)](#macos-app-exo)
+    - [Linux (EXO)](#linux-exo)
+    - [Running Models (EXO)](#running-models-exo)
+  - [Lemonade Installation](#lemonade-installation)
+    - [Windows (Lemonade)](#windows-lemonade)
+    - [Linux (Lemonade)](#linux-lemonade)
+    - [macOS (Lemonade)](#macos-lemonade)
+    - [Pulling and Running Models (Lemonade)](#pulling-and-running-models-lemonade)
+    - [OpenAI-Compatible API (Lemonade)](#openai-compatible-api-lemonade)
+  - [Unsloth Studio Installation](#unsloth-studio-installation)
+    - [Unsloth Desktop (Native App)](#unsloth-desktop-native-app)
+    - [Unsloth Studio (Web UI / Server)](#unsloth-studio-web-ui--server)
+    - [Unsloth Core (Python Library, for Fine-Tuning)](#unsloth-core-python-library-for-fine-tuning)
+    - [Running Models / OpenAI-Compatible API (Unsloth)](#running-models--openai-compatible-api-unsloth)
+    - [Sharing Already-Downloaded LM Studio Models with Unsloth Studio](#sharing-already-downloaded-lm-studio-models-with-unsloth-studio)
+    - [Fine-Tuning (Training) — the One Thing This Tool Does That the Others Can't](#fine-tuning-training--the-one-thing-this-tool-does-that-the-others-cant)
+  - [llama.cpp Installation](#llamacpp-installation)
+    - [macOS (llama.cpp)](#macos-llamacpp)
+    - [Linux (llama.cpp)](#linux-llamacpp)
+    - [Windows (llama.cpp)](#windows-llamacpp)
+    - [Running a Model with llama-server](#running-a-model-with-llama-server)
+  - [vLLM Installation](#vllm-installation)
+    - [pip (vLLM)](#pip-vllm)
+    - [Docker (vLLM)](#docker-vllm)
+    - [Running Models / OpenAI-Compatible API (vLLM)](#running-models--openai-compatible-api-vllm)
+  - [hipEngine Installation](#hipengine-installation)
+  - [tandem.cpp Installation](#tandemcpp-installation)
+  - [Colibri Installation](#colibri-installation)
+    - [Downloading or Converting a Model](#downloading-or-converting-a-model)
+    - [Running Models / OpenAI-Compatible API (Colibri)](#running-models--openai-compatible-api-colibri)
+  - [FreeToken Installation](#freetoken-installation)
+    - [Running Models / OpenAI-Compatible API (FreeToken)](#running-models--openai-compatible-api-freetoken)
+  - [Strata Installation](#strata-installation)
+    - [What Strata Needs](#what-strata-needs)
+    - [Installing Strata](#installing-strata)
+    - [Picking a Model Size (Strata)](#picking-a-model-size-strata)
+    - [Running Models / OpenAI- and Anthropic-Compatible API (Strata)](#running-models--openai--and-anthropic-compatible-api-strata)
+  - [Comparing Colibri, FreeToken, and Strata](#comparing-colibri-freetoken-and-strata)
+  - [Magnitude Installation](#magnitude-installation)
+  _ [Service Management (Magnitude)](#service-management-magnitude)
+  _ [Models and Catalog (Magnitude)](#models-and-catalog-magnitude)
+  _ [OpenAI- and Anthropic-Compatible API (Magnitude)](#openai--and-anthropic-compatible-api-magnitude)
+  _ [Connecting to Harnesses (Magnitude)](#connecting-to-harnesses-magnitude)
+  _ [Confirmed on Real Hardware: Discovery Doesn't Adopt Arbitrary Local GGUFs](#confirmed-on-real-hardware-discovery-doesnt-adopt-arbitrary-local-ggufs)
+  _ [What's Unconfirmed](#whats-unconfirmed)
+  <!-- TOC -->
 
 ## LM Studio Installation
 
@@ -77,6 +80,7 @@ LM Studio allows you to run Large Language Models locally on your machine. It pr
 ### macOS
 
 Download the latest version from [lmstudio.ai/download](https://lmstudio.ai/download):
+
 1. Download the `.dmg` file for macOS
 2. Open the downloaded file
 3. Drag LM Studio to your Applications folder
@@ -85,6 +89,7 @@ Download the latest version from [lmstudio.ai/download](https://lmstudio.ai/down
 ### macOS with Homebrew
 
 Install using Homebrew:
+
 ```bash
 brew install --cask lm-studio
 ```
@@ -92,15 +97,18 @@ brew install --cask lm-studio
 ### Linux
 
 Download the latest version from [lmstudio.ai/download](https://lmstudio.ai/download):
+
 1. Download the `.deb` or `.rpm` package for your distribution
 2. Install the package using your package manager
 
 For Debian/Ubuntu:
+
 ```bash
 sudo dpkg -i LM-Studio-*.deb
 ```
 
 For Fedora/RHEL:
+
 ```bash
 sudo rpm -i LM-Studio-*.rpm
 ```
@@ -108,19 +116,24 @@ sudo rpm -i LM-Studio-*.rpm
 ### Linux with AppImage
 
 Download and run the AppImage:
+
 1. Download the `.AppImage` file from [lmstudio.ai/download](https://lmstudio.ai/download)
 2. Make it executable:
-```bash
-chmod +x LM-Studio-*.AppImage
-```
+
+   ```bash
+   chmod +x LM-Studio-*.AppImage
+   ```
+
 3. Run the AppImage:
-```bash
-./LM-Studio-*.AppImage
-```
+
+   ```bash
+   ./LM-Studio-*.AppImage
+   ```
 
 ### Windows
 
 Download the latest version from [lmstudio.ai/download](https://lmstudio.ai/download):
+
 1. Download the `.exe` installer for Windows
 2. Run the installer
 3. Follow the installation wizard
@@ -133,7 +146,7 @@ For more information, visit [LM Studio documentation](https://lmstudio.ai/docs/a
 The following models are recommended for use with LM Studio and the AI CLI tools in this repository. Models marked with **Vision** include multimodal (image) capabilities via a mmproj projection file.
 
 | Model                                                                                                                     | Parameters       | Quantization | Vision | Hugging Face                                                                                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|------------------|--------------|--------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [CodeLlama 70B Instruct](https://huggingface.co/TheBloke/CodeLlama-70B-Instruct-GGUF)                                     | 70B              | Q5_K_M       | No     | [TheBloke/CodeLlama-70B-Instruct-GGUF](https://huggingface.co/TheBloke/CodeLlama-70B-Instruct-GGUF)                                               |
 | [DeepSeek R1 0528 Qwen3 8B](https://huggingface.co/lmstudio-community/DeepSeek-R1-0528-Qwen3-8B-GGUF)                     | 8B               | Q4_K_M       | No     | [lmstudio-community/DeepSeek-R1-0528-Qwen3-8B-GGUF](https://huggingface.co/lmstudio-community/DeepSeek-R1-0528-Qwen3-8B-GGUF)                     |
 | [Devstral Small 2507](https://huggingface.co/lmstudio-community/Devstral-Small-2507-GGUF)                                 | 24B              | Q4_K_M       | Yes    | [lmstudio-community/Devstral-Small-2507-GGUF](https://huggingface.co/lmstudio-community/Devstral-Small-2507-GGUF)                                 |
@@ -152,19 +165,21 @@ The following models are recommended for use with LM Studio and the AI CLI tools
 | [QwQ 32B](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                                         | 32B              | Q4_K_M       | No     | [lmstudio-community/QwQ-32B-GGUF](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                                         |
 
 **Notes:**
+
 - Models with **Vision** capability include an `mmproj` projection file for processing images alongside text.
 - **Q4_K_M** and **Q3_K_L** quantizations offer a good balance of quality and memory usage for consumer hardware.
 - **F16** and **UD-Q8_K_XL** quantizations provide higher fidelity but require significantly more VRAM/RAM.
 - **MXFP4** and **QAT** are specialized quantization formats optimized for specific hardware or quality targets.
 - Multipart GGUF files (GPT-OSS 120B, Llama 4 Scout, Mistral Large) are automatically loaded together by LM Studio.
 - The **Qwen3 Coder 30B A3B** is a mixture-of-experts model with only 3B parameters active per inference, making it efficient despite its 30B total size.
+- For which of these to load for which purpose (agentic coding, heavy reasoning, general chat, vision, embeddings) and the speed/memory you can expect at a 96GB GPU budget on a Strix Halo / Radeon 8060S box, see [STRIX-HALO.md — Which Model for Which Purpose, at a 96GB GPU Budget](./STRIX-HALO.md#which-model-for-which-purpose-at-a-96gb-gpu-budget).
 
 ### Recommended Models from Gemini (as of 20206-02-10)
 
 Q: Best local LLM for coders with 96GB GPU memory
 
 With 96GB of GPU memory (such as an NVIDIA RTX 6000 Ada/Blackwell or a 96GB Mac Studio M3 Ultra), you are in a high-end,
-"GPU-rich"  position that allows you to run large, state-of-the-art coding models  with high context lengths,
+"GPU-rich" position that allows you to run large, state-of-the-art coding models with high context lengths,
 or highly capable models with lower quantization.
 
 Here are the best local LLMs for coding with 96GB VRAM as of late 2025/early 2026:
@@ -172,11 +187,11 @@ Here are the best local LLMs for coding with 96GB VRAM as of late 2025/early 202
 Top Contenders for 96GB VRAM
 
 - **Qwen3-Coder-Next (80B - 235B):**
-  Qwen3 models are frequently cited as the best, with the 235B (using 2-3 bit quantization) or the 80B (at high precision) being elite for  coding.
+  Qwen3 models are frequently cited as the best, with the 235B (using 2-3 bit quantization) or the 80B (at high precision) being elite for coding.
 - **GLM-4-Air/4.7-Flash (100B+):**
   Considered among the best in the ~100B range for general coding, offering high precision and smart reasoning.
 - **DeepSeek-Coder-V2/R1 (MoE):**
-  Highly regarded for code generation. A mixture-of-experts (MoE)  approach allows these to fit while maintaining high performance.
+  Highly regarded for code generation. A mixture-of-experts (MoE) approach allows these to fit while maintaining high performance.
 - **GPT-OSS-120B:**
   Often recommended for high-end setups due to its capability, running well with 3-bit or 4-bit quantization.
 
@@ -204,7 +219,7 @@ The following models were originally recommended by Claude (Opus 4.6) to maximiz
 **New Models**
 
 | Model                                                                                                          | Parameters            | Quantization | Size   | Hugging Face                                                                                                                            | Why This Model                                                                                                                                                                                                                                                 |
-|----------------------------------------------------------------------------------------------------------------|-----------------------|--------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| -------------------------------------------------------------------------------------------------------------- | --------------------- | ------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Qwen3-Coder-Next](https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF)                                       | 80B (3B active MoE)   | UD-Q8_K_XL   | ~85 GB | [unsloth/Qwen3-Coder-Next-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF)                                                   | Purpose-built for coding agents and IDE integration (Claude Code, Qwen Code, Cline). 256K context, excels at long-horizon reasoning, tool use, and failure recovery. Only 3B active params means fast inference despite 80B total.                             |
 | [DeepSeek R1 Distill Llama 70B](https://huggingface.co/lmstudio-community/DeepSeek-R1-Distill-Llama-70B-GGUF)  | 70B                   | Q8_0         | ~75 GB | [lmstudio-community/DeepSeek-R1-Distill-Llama-70B-GGUF](https://huggingface.co/lmstudio-community/DeepSeek-R1-Distill-Llama-70B-GGUF)   | Strongest open reasoning model in the 70B class. Distilled from DeepSeek-R1, competitive with OpenAI o1 on math, code, and reasoning benchmarks. At Q8_0, near-lossless quality.                                                                               |
 | [Devstral 2 123B Instruct 2512](https://huggingface.co/bartowski/mistralai_Devstral-2-123B-Instruct-2512-GGUF) | 123B                  | Q4_K_M       | ~75 GB | [bartowski/mistralai_Devstral-2-123B-Instruct-2512-GGUF](https://huggingface.co/bartowski/mistralai_Devstral-2-123B-Instruct-2512-GGUF) | Latest Mistral coding model (Dec 2025), successor to Mistral Large 2411. 123B dense params purpose-tuned for code generation. Newer and more capable than the Mistral Large Instruct 2411 already installed.                                                   |
@@ -215,19 +230,21 @@ The following models were originally recommended by Claude (Opus 4.6) to maximiz
 
 These models are already installed at lower quantization levels. With 128 GB (originally documented as 96 GB — see the correction above) VRAM, they can be upgraded to significantly higher quality:
 
-| Model                                                                                                     | Current Quant | Recommended Quant | New Size | Hugging Face                                                                                                                      | Why Upgrade                                                                                                                                                                   |
-|-----------------------------------------------------------------------------------------------------------|---------------|-------------------|----------|-----------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [Llama 3.3 70B Instruct](https://huggingface.co/lmstudio-community/Llama-3.3-70B-Instruct-GGUF)           | Q3_K_L        | **Q8_0**          | ~75 GB   | [lmstudio-community/Llama-3.3-70B-Instruct-GGUF](https://huggingface.co/lmstudio-community/Llama-3.3-70B-Instruct-GGUF)           | Biggest quality jump: 3-bit to 8-bit on a 70B dense model. Comparable to Llama 405B performance at a fraction of the size. Clean formatting and strong instruction following. |
-| [Mistral Large Instruct 2411](https://huggingface.co/lmstudio-community/Mistral-Large-Instruct-2411-GGUF) | Q4_K_M        | **Q5_K_M**        | ~87 GB   | [lmstudio-community/Mistral-Large-Instruct-2411-GGUF](https://huggingface.co/lmstudio-community/Mistral-Large-Instruct-2411-GGUF) | 123B dense model benefits noticeably from the 4-bit to 5-bit bump, especially in nuanced reasoning and instruction adherence. At 128GB there's room to go to Q6_K/Q8_0 instead if you want to push further.              |
-| [Qwen 2.5 Coder 32B](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-32B-GGUF)                    | Q4_K_M        | **Q8_0**          | ~34 GB   | [lmstudio-community/Qwen2.5-Coder-32B-GGUF](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-32B-GGUF)                     | At 34 GB, easily fits. Q8_0 is near-lossless for a 32B model, maximizing code generation accuracy with no practical trade-off.                                       |
-| [QwQ 32B](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                         | Q4_K_M        | **Q8_0**          | ~34 GB   | [lmstudio-community/QwQ-32B-GGUF](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                         | QwQ is a reasoning-specialized model. Q8_0 preserves its chain-of-thought fidelity at a size that leaves ample room for long context windows.                                 |
+| Model                                                                                                     | Current Quant | Recommended Quant | New Size | Hugging Face                                                                                                                      | Why Upgrade                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | ------------- | ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Llama 3.3 70B Instruct](https://huggingface.co/lmstudio-community/Llama-3.3-70B-Instruct-GGUF)           | Q3_K_L        | **Q8_0**          | ~75 GB   | [lmstudio-community/Llama-3.3-70B-Instruct-GGUF](https://huggingface.co/lmstudio-community/Llama-3.3-70B-Instruct-GGUF)           | Biggest quality jump: 3-bit to 8-bit on a 70B dense model. Comparable to Llama 405B performance at a fraction of the size. Clean formatting and strong instruction following.                               |
+| [Mistral Large Instruct 2411](https://huggingface.co/lmstudio-community/Mistral-Large-Instruct-2411-GGUF) | Q4_K_M        | **Q5_K_M**        | ~87 GB   | [lmstudio-community/Mistral-Large-Instruct-2411-GGUF](https://huggingface.co/lmstudio-community/Mistral-Large-Instruct-2411-GGUF) | 123B dense model benefits noticeably from the 4-bit to 5-bit bump, especially in nuanced reasoning and instruction adherence. At 128GB there's room to go to Q6_K/Q8_0 instead if you want to push further. |
+| [Qwen 2.5 Coder 32B](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-32B-GGUF)                    | Q4_K_M        | **Q8_0**          | ~34 GB   | [lmstudio-community/Qwen2.5-Coder-32B-GGUF](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-32B-GGUF)                     | At 34 GB, easily fits. Q8_0 is near-lossless for a 32B model, maximizing code generation accuracy with no practical trade-off.                                                                              |
+| [QwQ 32B](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                         | Q4_K_M        | **Q8_0**          | ~34 GB   | [lmstudio-community/QwQ-32B-GGUF](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                         | QwQ is a reasoning-specialized model. Q8_0 preserves its chain-of-thought fidelity at a size that leaves ample room for long context windows.                                                               |
 
 **Hardware Context:**
+
 - **Target hardware:** AMD Ryzen AI MAX 395+ with Radeon 8060S ("Strix Halo"), **128 GB** unified GPU memory (BosGameM5 — corrected from an earlier 96 GB assumption in this section), ~215 GB/s memory bandwidth (256-bit LPDDR5X-8000). See [STRIX-HALO.md](./STRIX-HALO.md) for the full ROCm setup.
 - **Expected throughput:** ~10-15 tok/s on 70B Q8 dense models; faster on MoE models since only active parameters are read per token.
 - **Memory budget:** the table above only spends up to ~88 GB, leaving a large amount of headroom unused on a 128GB box — see [STRIX-HALO.md's GTT sizing profiles](./STRIX-HALO.md#sizing-the-gtt-aperture-for-128gb) (112-124GB usable) and its [128GB model picks](./STRIX-HALO.md#recommended-models-for-a-128gb-strix-halo) for options that actually use the extra memory.
 
 **Sources:**
+
 - [AMD: Run up to 128B parameter LLMs on Ryzen AI MAX+ with LM Studio](https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-upgraded-run-up-to-128-billion-parameter-llms-lm-studio.html) -- hardware capabilities and LM Studio integration for Strix Halo
 - [Strix Halo (Ryzen AI MAX+ 395) LLM Benchmark Results](https://forum.level1techs.com/t/strix-halo-ryzen-ai-max-395-llm-benchmark-results/233796) -- community benchmarks for token throughput on this hardware
 - [AMD Strix Halo GPU LLM Performance Tests (Framework)](https://community.frame.work/t/amd-strix-halo-ryzen-ai-max-395-gpu-llm-performance-tests/72521) -- additional performance data
@@ -243,6 +260,7 @@ Ollama is a lightweight, open-source (MIT) framework for running LLMs locally. I
 ### macOS (Ollama)
 
 Download the latest version from [ollama.com/download](https://ollama.com/download):
+
 1. Download the `.dmg` file for macOS
 2. Open the downloaded file and install
 3. Ollama runs as a background service automatically
@@ -250,6 +268,7 @@ Download the latest version from [ollama.com/download](https://ollama.com/downlo
 ### macOS with Homebrew (Ollama)
 
 Install using Homebrew:
+
 ```bash
 brew install ollama
 ```
@@ -257,6 +276,7 @@ brew install ollama
 ### Linux (Ollama)
 
 Install using the official install script (recommended):
+
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
 ```
@@ -264,6 +284,7 @@ curl -fsSL https://ollama.com/install.sh | sh
 This auto-detects your system architecture, installs the binary, and configures Ollama as a systemd service. Running it again will update Ollama.
 
 Manage the service:
+
 ```bash
 sudo systemctl start ollama
 sudo systemctl status ollama
@@ -273,6 +294,7 @@ sudo systemctl enable ollama    # start on boot
 ### Windows (Ollama)
 
 Download `OllamaSetup.exe` from [ollama.com/download/windows](https://ollama.com/download/windows):
+
 1. Run the installer (no Administrator privileges required)
 2. Ollama is added to the system PATH
 3. The server starts in the background automatically and auto-starts on boot
@@ -282,16 +304,19 @@ Download `OllamaSetup.exe` from [ollama.com/download/windows](https://ollama.com
 Ollama has an official Docker image at `ollama/ollama` on [Docker Hub](https://hub.docker.com/r/ollama/ollama).
 
 **CPU only:**
+
 ```bash
 docker run -d -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama
 ```
 
 **NVIDIA GPU:**
+
 ```bash
 docker run -d --gpus all -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama
 ```
 
 **AMD GPU (ROCm):**
+
 ```bash
 docker run -d --device /dev/kfd --device /dev/dri \
   -v ollama:/root/.ollama -p 11434:11434 \
@@ -299,6 +324,7 @@ docker run -d --device /dev/kfd --device /dev/dri \
 ```
 
 Run a model inside the container:
+
 ```bash
 docker exec -it ollama ollama run llama3.2
 ```
@@ -344,6 +370,7 @@ curl -X POST http://localhost:11434/v1/chat/completions \
 ```
 
 To use with AI CLI tools, configure them to point to Ollama's endpoint:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:11434/v1
 export OPENAI_API_KEY=ollama   # required by some tools but ignored by Ollama
@@ -352,11 +379,13 @@ export OPENAI_API_KEY=ollama   # required by some tools but ignored by Ollama
 **Ollama Launch (Quick Tool Integration):**
 
 Ollama provides a `launch` command for setting up integrations with AI CLI tools:
+
 ```bash
 ollama launch    # Interactive setup for Claude Code, OpenCode, Codex, etc.
 ```
 
 **Key Differences from LM Studio:**
+
 - CLI-first vs. GUI-first design
 - Runs as a background service (systemd on Linux, auto-start on macOS/Windows)
 - Uses its own model registry and format instead of GGUF files from Hugging Face
@@ -373,6 +402,7 @@ MLX is an open-source array framework for machine learning on Apple Silicon, cre
 For hardware-specific tuning on a memory-constrained Mac (GPU memory ceiling, model picks, exposing the server on your network) see [MAC-MINI-M4.md](./MAC-MINI-M4.md) — written for a 16GB Mac Mini M4, but the `iogpu.wired_limit_mb` guidance there applies to any Apple Silicon Mac.
 
 **Requirements:**
+
 - macOS with Apple Silicon (M1 or later)
 - macOS >= 14.0 (Sonoma)
 - Python >= 3.10 (native ARM, not Rosetta x86)
@@ -385,6 +415,7 @@ pip install mlx-lm
 ```
 
 Or using conda:
+
 ```bash
 conda install -c conda-forge mlx-lm
 ```
@@ -425,6 +456,7 @@ mlx_lm.server --model mlx-community/Qwen3-8B-4bit \
 ```
 
 Test with curl:
+
 ```bash
 curl http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -436,12 +468,14 @@ curl http://localhost:8080/v1/chat/completions \
 ```
 
 To use with AI CLI tools, configure them to point to the MLX server:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:8080/v1
 export OPENAI_API_KEY=mlx   # required by some tools but ignored by mlx-lm
 ```
 
 **Notes:**
+
 - The default `max_tokens` is 512, which is too low for coding tasks. Set `--max-tokens 128000` when starting the server.
 - The server is designed for local development use, not production deployment.
 - MLX leverages Apple Silicon's unified memory, allowing models to use the full system RAM without CPU-GPU transfer overhead.
@@ -453,6 +487,7 @@ For more information, visit the [MLX GitHub repository](https://github.com/ml-ex
 EXO is a distributed AI inference framework from [EXO Labs](https://exolabs.net/) that connects multiple devices into a single AI cluster, enabling you to run models that would not fit on a single device. It uses peer-to-peer discovery — devices on the same network find each other automatically with zero configuration. EXO provides an OpenAI-compatible API on port `52415`.
 
 **Prerequisites (all platforms):**
+
 - Python >= 3.12.0
 - [uv](https://astral.sh/uv) (Python package/project manager)
 - Node.js v18+ and npm (for building the dashboard)
@@ -525,12 +560,14 @@ curl -X POST http://localhost:52415/v1/chat/completions \
 You can use shorthand model IDs (e.g., `llama-3.2-1b`) or full Hugging Face identifiers (e.g., `mlx-community/Llama-3.2-1B-Instruct-4bit`).
 
 To use with AI CLI tools, configure them to point to the EXO endpoint:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:52415/v1
 export OPENAI_API_KEY=exo   # required by some tools but ignored by EXO
 ```
 
 **Key Features:**
+
 - **Automatic device discovery** — devices on the same network find each other with zero configuration
 - **Topology-aware auto-parallelism** — automatically determines the best way to split a model across devices
 - **RDMA over Thunderbolt 5** — 99% latency reduction between connected devices (macOS Tahoe 26.2+)
@@ -604,6 +641,7 @@ curl http://localhost:13305/api/v1/chat/completions \
 ```
 
 To use with AI CLI tools, configure them to point to Lemonade's endpoint:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:13305/api/v1
 export OPENAI_API_KEY=lemonade   # required by some tools but ignored by Lemonade
@@ -618,6 +656,7 @@ For more information, visit the [Lemonade GitHub repository](https://github.com/
 ### Unsloth Desktop (Native App)
 
 Pre-built installers are available from [GitHub Releases](https://github.com/unslothai/unsloth/releases):
+
 - **Windows:** `Unsloth-Desktop-Windows.exe`
 - **macOS:** `Unsloth-Desktop-MacOS.dmg`
 - **Linux (deb):** `Unsloth-Desktop-Ubuntu.deb`
@@ -626,34 +665,40 @@ Pre-built installers are available from [GitHub Releases](https://github.com/uns
 ### Unsloth Studio (Web UI / Server)
 
 **macOS, Linux, WSL:**
+
 ```bash
 curl -fsSL https://unsloth.ai/install.sh | sh
 unsloth studio
 ```
 
 **Windows (PowerShell):**
+
 ```powershell
 irm https://unsloth.ai/install.ps1 | iex
 unsloth studio
 ```
 
 Serve over HTTPS instead of plain HTTP:
+
 ```bash
 unsloth studio --secure
 ```
 
 **Docker:**
+
 ```bash
 docker run -d --gpus all --ipc=host \
   -p 8000:8000 -p 8888:8888 \
   -e UNSLOTH_STUDIO_PASSWORD="mypassword" \
   unsloth/unsloth
 ```
+
 This exposes the Studio web UI at `http://localhost:8000` (user: `unsloth`) and a JupyterLab instance at `http://localhost:8888`.
 
 ### Unsloth Core (Python Library, for Fine-Tuning)
 
 **Linux/WSL:**
+
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv venv unsloth_env --python 3.13
@@ -662,6 +707,7 @@ uv pip install unsloth --torch-backend=auto
 ```
 
 **Windows (PowerShell):**
+
 ```powershell
 winget install -e --id Python.Python.3.13
 uv venv unsloth_env --python 3.13
@@ -674,11 +720,13 @@ Requires Python 3.12+ (3.13 recommended). Supports NVIDIA CUDA, AMD ROCm, Intel 
 ### Running Models / OpenAI-Compatible API (Unsloth)
 
 `unsloth run` loads a model and starts the local server (default port `8000`, or `8888` when launched via Unsloth Studio's own chat UI); pass `-p` for a custom port and `-H 0.0.0.0` to expose it on your local network:
+
 ```bash
 unsloth run --model unsloth/gemma-4-26B-A4B-it-GGUF:UD-Q4_K_XL -H 0.0.0.0 -p 8888
 ```
 
 `unsloth start` is the quick-integration launcher for AI CLI tools, analogous to Ollama's `launch` and Lemonade's `launch` above:
+
 ```bash
 unsloth start claude --model unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_XL
 unsloth start codex
@@ -686,6 +734,7 @@ unsloth start hermes
 ```
 
 Both `/v1/chat/completions` (OpenAI Chat Completions) and `/v1/messages` (Anthropic Messages) endpoints are served, so it can be used directly with either family of AI CLI tools. Every request needs an API key generated from the Studio UI (avatar → **Settings → API** → **Create**, keys are prefixed `sk-unsloth-` and shown once):
+
 ```bash
 curl http://localhost:8888/v1/chat/completions \
   -H "Authorization: Bearer sk-unsloth-xxxxxxxxxxxx" \
@@ -694,6 +743,7 @@ curl http://localhost:8888/v1/chat/completions \
 ```
 
 To use with AI CLI tools that speak OpenAI's API:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:8888/v1
 export OPENAI_API_KEY=sk-unsloth-xxxxxxxxxxxx
@@ -711,6 +761,7 @@ Unsloth Studio has no built-in "point me at another app's model folder" feature 
 Since both use `<publisher>/<repo>/<file>.gguf`, symlinking each publisher folder across bridges them — and new models LM Studio downloads under an already-linked publisher show up in Unsloth Studio automatically, with no extra step:
 
 **macOS/Linux:**
+
 ```bash
 mkdir -p ~/.unsloth/studio/models
 for pub_dir in ~/.lmstudio/models/*/; do
@@ -719,6 +770,7 @@ done
 ```
 
 **Windows (PowerShell):** plain symlinks are often blocked without Developer Mode or admin rights; directory junctions aren't:
+
 ```powershell
 foreach ($pub in Get-ChildItem "$env:USERPROFILE\.lmstudio\models" -Directory) {
     cmd /c mklink /J "$env:USERPROFILE\.unsloth\studio\models\$($pub.Name)" $pub.FullName
@@ -727,7 +779,7 @@ foreach ($pub in Get-ChildItem "$env:USERPROFILE\.lmstudio\models" -Directory) {
 
 A new publisher LM Studio hasn't downloaded from before needs the loop re-run once. Unsloth Studio's own docs note that GGUF models are **inference-only** — they won't show up as fine-tunable in the Fine-tuned tab, only in the chat/inference model picker, which is the same way LM Studio itself treats them.
 
-Both loops above are also available as ready-to-run, idempotent scripts — [`scripts/bridge-lmstudio-to-unsloth.sh`](../scripts/bridge-lmstudio-to-unsloth.sh) (macOS/Linux) and [`scripts/bridge-lmstudio-to-unsloth.ps1`](../scripts/bridge-lmstudio-to-unsloth.ps1) (Windows, junction-based) — see [`scripts/README.md`](../scripts/README.md). (If you'd rather bridge LM Studio models into `hf`'s and [Magnitude's](#magnitude-installation) cache instead, that needs an actual format conversion, not a plain symlink — see [PREREQUISITES.md — Bridging Already-Downloaded LM Studio Models](./PREREQUISITES.md#bridging-already-downloaded-lm-studio-models-hf).)
+Both loops above are also available as ready-to-run, idempotent scripts — [`scripts/bridge-lmstudio-to-unsloth.sh`](./scripts/bridge-lmstudio-to-unsloth.sh) (macOS/Linux) and [`scripts/bridge-lmstudio-to-unsloth.ps1`](./scripts/bridge-lmstudio-to-unsloth.ps1) (Windows, junction-based) — see [`scripts/README.md`](./scripts/README.md). (If you'd rather bridge LM Studio models into `hf`'s and [Magnitude's](#magnitude-installation) cache instead, that needs an actual format conversion, not a plain symlink — see [PREREQUISITES.md — Bridging Already-Downloaded LM Studio Models](./PREREQUISITES.md#bridging-already-downloaded-lm-studio-models-hf).)
 
 ### Fine-Tuning (Training) — the One Thing This Tool Does That the Others Can't
 
@@ -737,7 +789,7 @@ Every other runtime in this document (LM Studio, Ollama, MLX, EXO, Lemonade, lla
 
 On a 128GB Strix Halo box specifically, that memory budget makes QLoRA fine-tuning of ~30B-class models realistic — see [STRIX-HALO.md — Fine-Tuning with Unsloth](./STRIX-HALO.md#fine-tuning-with-unsloth) for what that looks like against the models this repo already recommends for that hardware, and how a fine-tuned model exports straight back into the existing GGUF workflow.
 
-**Apple Silicon (MLX) training is not yet available** — as of this writing, Unsloth's own docs state plainly: *"MacOS and CPU work for Chat GGUF inference. MLX training coming soon."* Today, a Mac can only serve/chat with models through Unsloth Studio, not train them; that's an announced-but-unshipped feature, not something to plan around yet. (An unofficial third-party project, `mlx-tune` — formerly `unsloth-mlx` — offers Unsloth-style training on MLX today, but it isn't the official Unsloth project and carries the usual caveats of a community tool filling a gap ahead of upstream support.)
+**Apple Silicon (MLX) training is not yet available** — as of this writing, Unsloth's own docs state plainly: _"MacOS and CPU work for Chat GGUF inference. MLX training coming soon."_ Today, a Mac can only serve/chat with models through Unsloth Studio, not train them; that's an announced-but-unshipped feature, not something to plan around yet. (An unofficial third-party project, `mlx-tune` — formerly `unsloth-mlx` — offers Unsloth-style training on MLX today, but it isn't the official Unsloth project and carries the usual caveats of a community tool filling a gap ahead of upstream support.)
 
 ## llama.cpp Installation
 
@@ -750,11 +802,13 @@ On a 128GB Strix Halo box specifically, that memory budget makes QLoRA fine-tuni
 ```bash
 brew install llama.cpp
 ```
+
 This installs `llama-cli` (interactive REPL / one-shot generation) and `llama-server` (the OpenAI-compatible HTTP server) as separate binaries.
 
 ### Linux (llama.cpp)
 
 Pre-built binaries aren't packaged as widely as on macOS; build from source (CMake, with your accelerator's flags):
+
 ```bash
 git clone https://github.com/ggml-org/llama.cpp
 cd llama.cpp
@@ -771,6 +825,7 @@ cmake --build build --config Release -j
 cmake -B build -DGGML_HIP=ON
 cmake --build build --config Release -j
 ```
+
 Binaries land under `build/bin/` (`llama-cli`, `llama-server`, and others).
 
 **AMD ROCm note:** the bare `-DGGML_HIP=ON` above builds for cmake's auto-detected GPU target, which is not reliable on every AMD GPU — on this repo's own Strix Halo (gfx1151) box it needs an explicit `-DAMDGPU_TARGETS=gfx1151` plus several other stability/performance flags, a pinned ROCm version, and a `HSA_OVERRIDE_GFX_VERSION` override to be recognized correctly at all. It's also not automatically the fastest choice — llama.cpp's Vulkan backend beats ROCm on this hardware for some workloads. See [STRIX-HALO.md — Building llama.cpp for gfx1151](./STRIX-HALO.md#building-llamacpp-for-gfx1151) and [ROCm vs Vulkan: Which Backend?](./STRIX-HALO.md#rocm-vs-vulkan-which-backend) for the full picture if you're on that hardware specifically.
@@ -782,6 +837,7 @@ Download a pre-built release `.zip` from the [releases page](https://github.com/
 ### Running a Model with llama-server
 
 `llama-server` can pull a model straight from Hugging Face by repo/quant, or load a local `.gguf` file:
+
 ```bash
 # Pull and serve directly from Hugging Face (downloads once, caches locally)
 llama-server -hf ggml-org/gpt-oss-20b-GGUF --ctx-size 0 --jinja -ngl 99 -fa
@@ -790,9 +846,11 @@ llama-server -hf ggml-org/gpt-oss-20b-GGUF --ctx-size 0 --jinja -ngl 99 -fa
 llama-server -m ~/models/Qwen3.5-9B-Q4_K_M.gguf \
   --host 0.0.0.0 --port 8080 -ngl 99 -c 131072 -fa on
 ```
+
 `-ngl 99` offloads all layers to GPU (drop it, or lower it, for CPU-only or partial offload); `--jinja` enables the model's own chat template (needed for reliable tool-calling); `-fa` / `-fa on` enables flash attention.
 
 The server exposes an OpenAI-compatible API at `http://localhost:8080/v1`, plus a built-in web chat UI at `http://localhost:8080/`:
+
 ```bash
 curl http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -803,6 +861,7 @@ curl http://localhost:8080/v1/chat/completions \
 ```
 
 To use with AI CLI tools, configure them to point to llama-server's endpoint:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:8080/v1
 export OPENAI_API_KEY=llama-cpp   # required by some tools but ignored by llama.cpp
@@ -819,11 +878,13 @@ For more information, visit the [llama.cpp GitHub repository](https://github.com
 ```bash
 pip install vllm
 ```
+
 Requires an NVIDIA GPU with CUDA (or AMD ROCm / Intel / TPU builds — see the [installation guide](https://docs.vllm.ai/en/stable/getting_started/installation/) for non-NVIDIA hardware); CPU-only is possible but slow.
 
 ### Docker (vLLM)
 
 The official image bundles every GPU dependency, so it's the path of least friction:
+
 ```bash
 docker pull vllm/vllm-openai:latest
 
@@ -834,11 +895,13 @@ docker run -d --gpus all --ipc=host \
   --model meta-llama/Llama-3.1-8B-Instruct \
   --host 0.0.0.0 --port 8000
 ```
+
 `--ipc=host` (or `--shm-size` as an alternative) is required — vLLM uses PyTorch shared memory for tensor-parallel inference. Swap the `--model` argument for any Hugging Face repo id; it downloads (and caches) on first run.
 
 ### Running Models / OpenAI-Compatible API (vLLM)
 
 However it's started, vLLM serves an OpenAI-compatible API on port `8000` by default:
+
 ```bash
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
@@ -849,31 +912,77 @@ curl http://localhost:8000/v1/chat/completions \
 ```
 
 To use with AI CLI tools, configure them to point to vLLM's endpoint:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:8000/v1
 export OPENAI_API_KEY=vllm   # required by some tools but ignored by vLLM
 ```
 
 For tool-calling / agentic use (Hermes Agent and similar harnesses), enable auto tool-choice with a parser matching your model family:
+
 ```bash
 --enable-auto-tool-choice --tool-call-parser hermes
 ```
 
 For more information, visit the [vLLM GitHub repository](https://github.com/vllm-project/vllm) and [documentation](https://docs.vllm.ai/).
 
+## hipEngine Installation
+
+[hipEngine](https://github.com/shisa-ai/hipEngine) (AGPLv3) is a from-scratch inference engine built directly on HIP/ROCm — no PyTorch dependency, no llama.cpp lineage — aimed specifically at AMD RDNA3/RDNA3.5 GPUs, including Strix Halo's integrated Radeon 8060S (gfx1151). The author frames it closer to a hand-rolled engine like antirez's DS4 than to llama.cpp: continuous batching, prefix caching, and per-request concurrency are built in, aiming at the same "serve several requests at once" niche vLLM fills above, but tuned for AMD iGPUs/APUs specifically rather than discrete NVIDIA cards.
+
+**Status: an active hobby project, not a packaged release.** The author describes it explicitly as a "spare time/in the background hobby project," untested on Windows, with model support still narrow (Qwen3.6-35B-A3B first, since joined by Qwen3.x dense models, Qwen3.8-27B/Flash-Next, Gemma 4 26B-A4B, plus non-chat models like Moonshine ASR and Surya OCR). There's no stable install section — build from source and track the repo directly:
+
+```bash
+git clone https://github.com/shisa-ai/hipEngine
+cd hipEngine
+# build instructions are in flux — check the repo's own README/build scripts
+# for the current CMake invocation rather than trusting a frozen command here
+```
+
+**Strix Halo (gfx1151):** supported, but with the least tuning of any backend hipEngine targets — see [STRIX-HALO.md — hipEngine on gfx1151](./STRIX-HALO.md#hipengine-on-gfx1151-strix-halo) for real measurements on hardware in the same class as this repo's own box.
+
+**AGPLv3 license note:** unlike every other engine in this document (all MIT or Apache 2.0), AGPLv3 means that if you modify hipEngine and serve it to others over a network, you must offer them the modified source — worth knowing before building a service on top of it, not a concern for local personal use.
+
+For more information, see the [hipEngine devlog thread](https://community.frame.work/t/hipengine-fast-native-qwen-3-6-inference-for-rdna3-including-strix-halo/82803) (the author's own running log of the project, with the benchmark numbers cited above) and the [hipEngine GitHub repository](https://github.com/shisa-ai/hipEngine).
+
+## tandem.cpp Installation
+
+[tandem.cpp](https://github.com/ewhacc/tandem.cpp) (MIT) is a llama.cpp fork solving a narrower version of the problem Colibri, FreeToken, and Strata solve below: a Mixture-of-Experts model too big for your VRAM, kept usable by caching the most-used experts in VRAM, computing a share of the cache misses on the CPU, and reading the rest from RAM or SSD. Where it differs from the three engines below is scope: it's a patch to llama.cpp itself (not a separate engine), single-user, and — as of this writing — tuned mainly for one GPU vendor.
+
+```bash
+git clone https://github.com/ewhacc/tandem.cpp
+cd tandem.cpp
+
+# NVIDIA CUDA — the tuned, tested target
+cmake -B build -DGGML_CUDA=ON
+cmake --build build --config Release -j
+
+# AMD ROCm — builds, less tuned
+cmake -B build -DGGML_HIP=ON -DGPU_TARGETS=gfx1100
+cmake --build build --config Release -j
+```
+
+**Not yet a fit for Strix Halo.** The project's own README names CUDA as the tuned, tested path; AMD support is HIP-only, tested on a discrete RX 7900 XTX (gfx1100), and explicitly called out as having had less tuning. Nothing in the project mentions gfx1151 or integrated/unified-memory GPUs at all. It's actively developed (13,000+ commits, near-daily point releases as of December 2026), so it's worth re-checking if its AMD path matures — but today, Colibri below (Vulkan, already proven on Strix Halo) is the better choice for the same underlying problem.
+
+A Python launcher, `tandem-run.py`, ships for NVIDIA/Linux only; on AMD, drive `llama-server` directly as built above.
+
+For more information, visit the [tandem.cpp GitHub repository](https://github.com/ewhacc/tandem.cpp).
+
 ## Colibri Installation
 
 [Colibri](https://github.com/JustVugg/colibri) is a pure-C, zero-dependency inference engine built specifically to run frontier-scale Mixture-of-Experts models — GLM-5.2/5.3 (744B), Kimi K3 (2.8T), DeepSeek V4 Flash (284B), and others, down to small ones like OLMoE (7B) — on hardware nowhere near large enough to hold them entirely in RAM. Its trick is **"AI memory multitiering"**: only the dense parts of a model stay resident in RAM (at int4, ~9.9GB for GLM-5.2), while the model's thousands of routed experts stream from disk on demand, treating VRAM, RAM, and NVMe as one hierarchy rather than requiring everything to fit in one tier. A GPU is optional, not required — insufficient fast memory only slows things down, it never changes the model's precision.
 
-This is a different tool for a different job than everything else in this document: LM Studio/Ollama/llama.cpp/vLLM all assume the *whole* model fits in RAM/VRAM (possibly quantized down until it does); Colibri is built around models that are far too large for that on any consumer machine, by design.
+This is a different tool for a different job than everything else in this document: LM Studio/Ollama/llama.cpp/vLLM all assume the _whole_ model fits in RAM/VRAM (possibly quantized down until it does); Colibri is built around models that are far too large for that on any consumer machine, by design.
 
 **Prebuilt release (no compiler needed):**
+
 ```bash
 mkdir colibri && tar xzf colibri-v1.8.0-linux-x86_64.tar.gz -C colibri && cd colibri
 python3 coli info
 ```
 
 **From source (Linux/macOS, requires gcc/clang with OpenMP):**
+
 ```bash
 git clone https://github.com/JustVugg/colibri && cd colibri/c
 ./setup.sh
@@ -888,19 +997,21 @@ pip install -e .    # puts the `coli` launcher on PATH
 # Convert your own safetensors checkpoint to Colibri's format
 ./coli convert --model /nvme/glm52_i4
 ```
+
 Pre-converted models are also published on Hugging Face — e.g. `mastouri/GLM-5.2-colibri-int4-g64-with-int8-mtp`. **Disk space is the real prerequisite here, not RAM:** GLM-5.2/5.3 alone needs ~372GB on disk (fast NVMe strongly recommended, since experts stream from it during inference), even though it needs only 16GB of RAM to run.
 
-| Model | Disk | RAM | GPU |
-|---|---|---|---|
-| OLMoE (7B) | ~7 GB | 8 GB | Not required |
-| Qwen3.6-35B-A3B | ~20 GB | 24 GB | Optional (CUDA) |
+| Model                    | Disk    | RAM       | GPU                              |
+| ------------------------ | ------- | --------- | -------------------------------- |
+| OLMoE (7B)               | ~7 GB   | 8 GB      | Not required                     |
+| Qwen3.6-35B-A3B          | ~20 GB  | 24 GB     | Optional (CUDA)                  |
 | DeepSeek V4 Flash (284B) | ~167 GB | 16 GB min | Optional (NVIDIA GTX 10-series+) |
-| GLM-5.3-Flash (321B) | ~195 GB | 25 GB | Not required |
-| GLM-5.2/5.3 (744B) | ~372 GB | 16 GB min | Not required |
+| GLM-5.3-Flash (321B)     | ~195 GB | 25 GB     | Not required                     |
+| GLM-5.2/5.3 (744B)       | ~372 GB | 16 GB min | Not required                     |
 
 ### Running Models / OpenAI-Compatible API (Colibri)
 
 Colibri has both a terminal CLI and a browser-based web UI:
+
 ```bash
 COLI_MODEL=/nvme/glm52_i4 ./coli chat      # CLI: interactive terminal chat
 COLI_MODEL=/nvme/glm52_i4 ./coli doctor    # CLI: readiness/diagnostics check
@@ -909,6 +1020,7 @@ COLI_MODEL=/nvme/glm52_i4 ./coli doctor    # CLI: readiness/diagnostics check
 ```
 
 Both serve on **port 8000** by default (`127.0.0.1`), with `/v1/chat/completions`, `/v1/completions`, and `/v1/models` — no API key required unless you set `COLI_API_KEY` yourself:
+
 ```bash
 curl http://127.0.0.1:8000/v1/chat/completions \
   -H 'Content-Type: application/json' \
@@ -916,6 +1028,7 @@ curl http://127.0.0.1:8000/v1/chat/completions \
 ```
 
 To use with AI CLI tools:
+
 ```bash
 export OPENAI_API_BASE=http://localhost:8000/v1
 export OPENAI_API_KEY=colibri   # required by some tools but ignored unless COLI_API_KEY is set
@@ -924,10 +1037,12 @@ export OPENAI_API_KEY=colibri   # required by some tools but ignored unless COLI
 **Notably, Colibri also implements the Anthropic Messages API at `/v1/messages`** on the same port — unlike every other local runtime in this document, [Claude CLI](./CLI.md#claude-cli) can point at it directly (`ANTHROPIC_BASE_URL=http://localhost:8000`) with no LiteLLM translation proxy needed.
 
 **GPU backends** (all optional — build with the flag for your hardware):
+
 ```bash
 make -C c deepseek-v4 CUDA=1     # NVIDIA (GTX 10-series+)
 make -C c deepseek-v4 METAL=1    # Apple Silicon
 ```
+
 AMD GPUs are supported via **Vulkan** (RADV driver) rather than ROCm/HIP — no separate flag needed, same as the [Vulkan alternative](./STRIX-HALO.md#rocm-vs-vulkan-which-backend) already documented for llama.cpp on this repo's Strix Halo box.
 
 **On this repo's own hardware:** Strix Halo's 128GB unified memory comfortably clears the RAM bar for every model in the table above (GLM-5.2/5.3 needs only 16GB of that 128GB) — the real gate is disk space, since none of these models remotely fit in a typical SSD without planning for it. The 16GB Mac Mini M4 can run OLMoE and not much else on this engine; anything past that needs more RAM than it has, regardless of how little of the model is active per token.
@@ -941,11 +1056,13 @@ For more information, visit the [Colibri GitHub repository](https://github.com/J
 > **⚠️ Not usable on this repo's own hardware today.** FreeToken officially supports **NVIDIA RTX 30/40/50-series GPUs only** — no AMD/ROCm and no Apple Silicon/Metal backend has shipped. Both are on the [2026 roadmap](https://github.com/FlashML-org/FreeToken/issues/79) ("AMD: support for AMD GPUs via ROCm", "macOS: a native Metal engine on Apple Silicon Macs") but unshipped as of this writing, and a [feature request for Apple Silicon support](https://github.com/FlashML-org/FreeToken/issues/9) remains open. A community fork exists for AMD ROCm, but it targets RDNA4 desktop cards (RX 9070 XT/9060 XT, gfx1200/gfx1201) — a different GPU generation from Strix Halo's RDNA 3.5 (gfx1151) — so it doesn't confirm support for [this repo's own box](./STRIX-HALO.md) either. Documented here for completeness and to watch for when AMD/Apple Silicon support lands, not as something to install on BosGameM5 or the Mac Mini right now.
 
 **Install with uv (recommended):**
+
 ```bash
 uv pip install "freetoken[accel]"
 ```
 
 **Install from source:**
+
 ```bash
 git clone https://github.com/FlashML-org/FreeToken.git && cd FreeToken
 uv venv && source .venv/bin/activate
@@ -957,7 +1074,9 @@ uv pip install -e ".[accel]"
 ```bash
 ft serve --model ~/models/Qwen3.6-35B-A3B   # --model also accepts a Hugging Face repo id directly
 ```
+
 Serves on `127.0.0.1:1919` by default, with the OpenAI-compatible `/v1/chat/completions`:
+
 ```bash
 curl http://127.0.0.1:1919/v1/chat/completions \
   -H 'Content-Type: application/json' \
@@ -968,6 +1087,7 @@ curl http://127.0.0.1:1919/v1/chat/completions \
     "stream": true
   }'
 ```
+
 It also exposes an Anthropic-compatible endpoint alongside the OpenAI one, per the project's own description — check `docs/cli.md` in the repo for exact routes if you're on supported (NVIDIA) hardware and want to wire it into [Claude CLI](./CLI.md#claude-cli).
 
 Apache 2.0 licensed. For more information, visit the [FreeToken GitHub repository](https://github.com/FlashML-org/FreeToken).
@@ -980,12 +1100,12 @@ Like Colibri's "AI memory multitiering," Strata splits the model's experts acros
 
 ### What Strata Needs
 
-| | |
-|---|---|
+|                                |                                                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **GPU (officially supported)** | NVIDIA RTX 20/30/40/50 series, or AMD Radeon RX 7900 XT/XTX, RX 7800 XT/7700 XT, RX 9060 XT, RX 9070/9070 XT, Radeon AI PRO R9700, RX 6800/6900 — 12GB VRAM or more |
-| **RAM** | 32GB minimum; 64GB runs every model size |
-| **Disk** | ~80GB free, SSD strongly recommended (first start is much faster) |
-| **OS** | Windows 10/11 or Linux (native, ready-made engine); Apple Silicon and Strix Halo via source build, see below |
+| **RAM**                        | 32GB minimum; 64GB runs every model size                                                                                                                            |
+| **Disk**                       | ~80GB free, SSD strongly recommended (first start is much faster)                                                                                                   |
+| **OS**                         | Windows 10/11 or Linux (native, ready-made engine); Apple Silicon and Strix Halo via source build, see below                                                        |
 
 Older/unofficial hardware runs through opt-in, community-maintained paths in the project's own [`docs/OLDER_GPUS.md`](https://github.com/Niko1221/Strata/blob/main/docs/OLDER_GPUS.md) — notably **Pascal cards including the GTX 10 series** (compute capability 6.1, the same CUDA-12/CUDA-13 split this repo's [ORCHESTRATION.md GS63 section](./ORCHESTRATION.md#pin-cuda-12x--cuda-13-dropped-pascal) already covers for llama.cpp), RDNA1/RDNA2 AMD cards (gfx1010-gfx1030), and Instinct MI50/MI60. None of those paths has a report from a card as small as 6GB — the project's own floor guidance ("12GB VRAM or more... a 2GB GT 1030 cannot hold any of the model") puts a 6GB card well below anything measured; theoretically reachable, not shown to be usable.
 
@@ -994,12 +1114,14 @@ Older/unofficial hardware runs through opt-in, community-maintained paths in the
 **Windows:** download/unzip the [repo archive](https://github.com/Niko1221/Strata/archive/refs/heads/main.zip) (or `git clone`), then double-click `START-HERE.bat`.
 
 **Linux:**
+
 ```bash
 git clone https://github.com/Niko1221/Strata && cd Strata
 ./setup.sh
 ```
 
 **macOS (Apple Silicon M1-M5, macOS 15+):**
+
 ```bash
 xcode-select --install   # Command Line Tools only, not full Xcode
 cd Strata && ./setup.sh  # builds the Metal engine from source, ~1-15 minutes
@@ -1015,12 +1137,12 @@ An AI coding assistant can also drive the whole setup: point it at the repo's `d
 
 The installer recommends a size by your RAM; every size is the same Qwen3.8-Flash-Next model at a different compression level:
 
-| Your RAM | Recommended | Notes |
-|---|---|---|
-| 32GB | Coder | half the experts removed; 91% of the full model's SWE-bench Verified score per the project's own measurement; weaker outside code, including CJK text |
-| 48GB | IQ2_XS (or Q2_0, fastest) | the larger sizes don't fit |
-| 64GB | IQ2_XS (recommended), IQ3_XXS, or IQ3_S | every size fits; IQ3_S is the best quality and the slowest |
-| 96GB+ | IQ3_S, or Unsloth's UD-IQ4_XS (~4-bit) | room for the largest sizes alongside everything else open |
+| Your RAM | Recommended                             | Notes                                                                                                                                                 |
+| -------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 32GB     | Coder                                   | half the experts removed; 91% of the full model's SWE-bench Verified score per the project's own measurement; weaker outside code, including CJK text |
+| 48GB     | IQ2_XS (or Q2_0, fastest)               | the larger sizes don't fit                                                                                                                            |
+| 64GB     | IQ2_XS (recommended), IQ3_XXS, or IQ3_S | every size fits; IQ3_S is the best quality and the slowest                                                                                            |
+| 96GB+    | IQ3_S, or Unsloth's UD-IQ4_XS (~4-bit)  | room for the largest sizes alongside everything else open                                                                                             |
 
 ### Running Models / OpenAI- and Anthropic-Compatible API (Strata)
 
@@ -1031,16 +1153,20 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 ```
 
 **Both an OpenAI and a native Anthropic route are served on the same port** — the same no-translation-proxy advantage Colibri has above:
+
 ```bash
 export OPENAI_API_BASE=http://127.0.0.1:8080/v1
 export OPENAI_API_KEY=strata   # ignored unless --api-key was set at startup
 ```
+
 ```bash
 export ANTHROPIC_BASE_URL=http://127.0.0.1:8080   # Claude CLI — no LiteLLM translation needed
 ```
+
 Codex CLI and other OpenAI Responses API clients use `/v1/responses` on the same port.
 
 Other usage notes:
+
 - **Thinking effort** (`off`/`low`/`medium`/`high`) is set in the chat UI's menu or a client's "reasoning effort" field — `off` is fastest, `high` is best for hard problems.
 - **Remote/LAN access:** `START-HERE.bat --setup --host 0.0.0.0 --api-key <secret>` (or the Linux/Mac equivalent) — always set a key when doing this, the same caution this repo already gives for LM Studio's lack of built-in auth in [ORCHESTRATION.md — How It's Wired](./ORCHESTRATION.md#how-its-wired).
 - **Concurrency:** one request at a time by default; setting `"parallel": 2` in the model's config answers more at once, at a per-answer speed cost — the same trade LM Studio's `numParallelSessions` makes in [ORCHESTRATION.md's prompt-reading section](./ORCHESTRATION.md#choosing-the-model-reading-the-prompt-is-the-bottleneck).
@@ -1052,18 +1178,20 @@ For more information, visit the [Strata GitHub repository](https://github.com/Ni
 
 All three exist to run Mixture-of-Experts models too large to fit entirely in RAM/VRAM — the opposite assumption from every other runtime in this document — by keeping only the busiest experts resident and streaming the rest from a slower tier. Where they differ:
 
-| | Colibri | FreeToken | Strata |
-|---|---|---|---|
-| Model scope | Any MoE architecture — OLMoE (7B) up to GLM-5.2/5.3 (744B), Kimi K3 (2.8T), DeepSeek V4 Flash (284B) | DeepSeek-V4-Flash, Qwen3.6-35B-A3B, GLM-5.2 (290B+) | **One model**: Qwen3.8-Flash-Next (125B) |
-| GPU requirement | Optional — CPU-only works, just slower | Required, NVIDIA only | Required |
-| GPU vendors | NVIDIA, AMD (Vulkan/RADV), Apple Metal | NVIDIA RTX 30/40/50 only (officially) | NVIDIA, AMD (ROCm/HIP), Apple Metal |
-| Strix Halo (gfx1151) | Confirmed path — Vulkan, same backend already used for llama.cpp on this hardware | Not supported; community ROCm fork targets discrete RDNA4 cards only | **Confirmed by the project's own maintainers** on an identical-class 128GB Ryzen AI Max+ 395 box — see [STRIX-HALO.md](./STRIX-HALO.md#strata-on-gfx1151-strix-halo) |
-| Mac Mini-class (16GB) | OLMoE (7B) only | Not supported (NVIDIA-only) | Below every tested floor — the smallest reported Mac config is 32GB, streamed |
-| GS63-class (6GB Pascal) | Could run OLMoE; GPU optional | Not supported (needs Turing/Ampere+) | On the experimental CUDA-12/sm_61 path, but below the project's own recommended 12GB floor and unreported at this size |
-| API surface | OpenAI + native Anthropic `/v1/messages` | OpenAI + Anthropic-compatible (per project docs) | OpenAI + native Anthropic `/v1/messages` + OpenAI Responses API |
-| Maturity | Established, community HF quants exist | 12.5k+ stars, Apache 2.0, active roadmap | ~27k stars, MIT, fast-moving (multiple releases/week), maintainer-reported benchmarks only |
+|                         | Colibri                                                                                              | FreeToken                                                            | Strata                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model scope             | Any MoE architecture — OLMoE (7B) up to GLM-5.2/5.3 (744B), Kimi K3 (2.8T), DeepSeek V4 Flash (284B) | DeepSeek-V4-Flash, Qwen3.6-35B-A3B, GLM-5.2 (290B+)                  | **One model**: Qwen3.8-Flash-Next (125B)                                                                                                                             |
+| GPU requirement         | Optional — CPU-only works, just slower                                                               | Required, NVIDIA only                                                | Required                                                                                                                                                             |
+| GPU vendors             | NVIDIA, AMD (Vulkan/RADV), Apple Metal                                                               | NVIDIA RTX 30/40/50 only (officially)                                | NVIDIA, AMD (ROCm/HIP), Apple Metal                                                                                                                                  |
+| Strix Halo (gfx1151)    | Confirmed path — Vulkan, same backend already used for llama.cpp on this hardware                    | Not supported; community ROCm fork targets discrete RDNA4 cards only | **Confirmed by the project's own maintainers** on an identical-class 128GB Ryzen AI Max+ 395 box — see [STRIX-HALO.md](./STRIX-HALO.md#strata-on-gfx1151-strix-halo) |
+| Mac Mini-class (16GB)   | OLMoE (7B) only                                                                                      | Not supported (NVIDIA-only)                                          | Below every tested floor — the smallest reported Mac config is 32GB, streamed                                                                                        |
+| GS63-class (6GB Pascal) | Could run OLMoE; GPU optional                                                                        | Not supported (needs Turing/Ampere+)                                 | On the experimental CUDA-12/sm_61 path, but below the project's own recommended 12GB floor and unreported at this size                                               |
+| API surface             | OpenAI + native Anthropic `/v1/messages`                                                             | OpenAI + Anthropic-compatible (per project docs)                     | OpenAI + native Anthropic `/v1/messages` + OpenAI Responses API                                                                                                      |
+| Maturity                | Established, community HF quants exist                                                               | 12.5k+ stars, Apache 2.0, active roadmap                             | ~27k stars, MIT, fast-moving (multiple releases/week), maintainer-reported benchmarks only                                                                           |
 
 **For this fleet specifically:** Colibri is the most broadly useful of the three right now — it's the only one confirmed to need no new GPU backend on Strix Halo (the same Vulkan path llama.cpp already uses there) and the only one with a real story, even if a weak one, on every machine in the fleet. Strata is the one worth installing deliberately rather than opportunistically: its maintainers measured it on hardware in the same class as this repo's own Strix Halo box, and if Qwen3.8-Flash-Next proves out, it's a purpose-built faster successor to the dense `qwen3.8-27b` already in the heavy-reasoning slot, not a new model family to learn. FreeToken has nothing to offer this fleet until AMD/Apple Silicon support ships. See [ORCHESTRATION.md — Edge MoE Engines Across the Fleet](./ORCHESTRATION.md#edge-moe-engines-colibri--freetoken--strata-across-the-fleet) for the per-machine detail.
+
+[tandem.cpp](#tandemcpp-installation) above solves a related problem (cache hot experts in VRAM, spill the rest) but isn't a fourth option here yet — it's a llama.cpp patch, not a standalone engine, and its AMD path hasn't been tuned past a discrete gfx1100 card.
 
 ## Magnitude Installation
 
@@ -1086,6 +1214,7 @@ magnitude service status
 magnitude service stop
 magnitude service uninstall
 ```
+
 This is the same problem this repo's own [`orchestration/systemd/` and `orchestration/launchd/`](./ORCHESTRATION.md#starting-and-supervising-the-fleet) files solve by hand for `llama-server`/`mlx_lm.server` — Magnitude manages its own service registration instead of you writing a unit file.
 
 ### Models and Catalog (Magnitude)
@@ -1098,15 +1227,18 @@ magnitude models status
 magnitude models load <model-id>
 magnitude models stop
 ```
+
 It also discovers GGUF files already sitting in your Hugging Face Hub cache (checks `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME`, `XDG_CACHE_HOME` in that order, falling back to `~/.cache/huggingface/hub`) — models you've already downloaded for another tool don't need re-fetching. See [PREREQUISITES.md — Hugging Face Hub CLI](./PREREQUISITES.md#hugging-face-hub-cli-hf) for managing that shared cache directly (`hf cache ls/rm/prune`) across every tool in this document, not just Magnitude.
 
 ### OpenAI- and Anthropic-Compatible API (Magnitude)
 
 The service listens on loopback:
-```
+
+```text
 OpenAI-compatible:    http://127.0.0.1:10100/inference/v1
 Anthropic-compatible: http://127.0.0.1:10100/inference/anthropic
 ```
+
 The Anthropic-compatible route is genuinely useful — it means [Claude CLI](./CLI.md#claude-cli) can point at Magnitude directly on the same machine with no [LiteLLM translation proxy](./PROVIDERS.md#litellm) needed, unlike most other OpenAI-only runtimes in this document.
 
 ### Connecting to Harnesses (Magnitude)
@@ -1117,13 +1249,14 @@ magnitude connections sync [harness]
 magnitude connections list
 magnitude connections remove <harness>
 ```
+
 Documented harnesses: Pi, OpenCode, Hermes, OpenClaw, Codex, [Claude CLI](./CLI.md#claude-cli), Oh My Pi, and Cline — covering [several entries already in CLI.md](./CLI.md). Note per Magnitude's own docs: "Codex and Claude Code connections depend on the Magnitude background service" being up.
 
 ### Confirmed on Real Hardware: Discovery Doesn't Adopt Arbitrary Local GGUFs
 
 Tested directly on this repo's own GS63 (GTX 1060 6GB), Magnitude 0.0.14, after bridging 7 already-downloaded LM Studio models into the exact Hugging Face cache path the running service was configured with (confirmed via `systemctl --user status magnitude.service` showing `--hf-cache /home/<user>/.cache/huggingface/hub`) and independently verifying the bridge itself was well-formed (`huggingface_hub`'s own `scan_cache_dir()` found all 7 repos, zero warnings — see [PREREQUISITES.md — Bridging Already-Downloaded LM Studio Models](./PREREQUISITES.md#bridging-already-downloaded-lm-studio-models-hf)):
 
-```
+```text
 magnitude catalog status
   Discovery: Complete - 0 models found
   Assessment: Complete - 59 of 59 models assessed
@@ -1134,7 +1267,7 @@ magnitude catalog list
 
 Two real findings, not just an unverified doc claim:
 
-- **"Discovers GGUF packages already in your Hugging Face Hub cache" does not mean "any valid GGUF you already have."** It found zero of 7 correctly-bridged, structurally-valid community models (`lmstudio-community`, `tensorblock`, `allenai`, official `Qwen` repos). The most likely explanation, based on `magnitude docs cli`'s own description ("`catalog` owns model discovery... reviewed model choices"), is that discovery specifically means *"one of Magnitude's own curated catalog entries that happens to already be cached,"* not general-purpose adoption of whatever GGUFs you point it at. `RUST_LOG=debug` on the systemd service produced no relevant log output to confirm this further — Magnitude ships as a closed-source binary, so this is inference from behavior, not a verified root cause.
+- **"Discovers GGUF packages already in your Hugging Face Hub cache" does not mean "any valid GGUF you already have."** It found zero of 7 correctly-bridged, structurally-valid community models (`lmstudio-community`, `tensorblock`, `allenai`, official `Qwen` repos). The most likely explanation, based on `magnitude docs cli`'s own description ("`catalog` owns model discovery... reviewed model choices"), is that discovery specifically means _"one of Magnitude's own curated catalog entries that happens to already be cached,"_ not general-purpose adoption of whatever GGUFs you point it at. `RUST_LOG=debug` on the systemd service produced no relevant log output to confirm this further — Magnitude ships as a closed-source binary, so this is inference from behavior, not a verified root cause.
 - **None of Magnitude's 59 catalog models were compatible with this hardware at all** (a GTX 1060 6GB card plus a 15GB-RAM Intel iGPU host) — independent of anything bridged. If your hardware is below whatever floor Magnitude's catalog targets, `catalog list` and `catalog recommendations` will come back empty regardless of what's in your Hugging Face cache.
 
 **Practical upshot:** the bridging script in [PREREQUISITES.md](./PREREQUISITES.md#bridging-already-downloaded-lm-studio-models-hf) still delivers its `hf`-side benefit reliably (visible in `hf cache ls`, skips re-download on a future `hf download` for the same repo) — that part doesn't depend on Magnitude at all. Don't expect it to also make Magnitude usable with your existing LM Studio downloads, and don't assume Magnitude's catalog has anything for hardware in this class until `magnitude catalog list` says otherwise on your actual machine.
@@ -1142,6 +1275,7 @@ Two real findings, not just an unverified doc claim:
 ### What's Unconfirmed
 
 > **⚠️ Verify these against your own hardware before relying on this document's other per-machine setups over it.** (The GS63 finding above is now confirmed, not just flagged — these three are still genuinely open.)
+>
 > - **Network binding isn't documented either way.** The service listens on `127.0.0.1`; nothing in the published docs confirms whether it can bind to `0.0.0.0` for LAN access from another machine. If it can't, Magnitude is a same-box tool — useful as a drop-in for a single machine's server, but [this repo's three-machine setup](./ORCHESTRATION.md) would still need its LiteLLM router in front, same architecture as today, just with Magnitude swapped in for the hand-run `llama-server`/`mlx_lm.server` processes.
 > - **AMD/ROCm depth for Strix Halo-class hardware is unclear.** Magnitude's own site claims AMD GPU support; the technical docs available at time of writing only explicitly name "Metal or CUDA" as detected acceleration. Whether that extends properly to gfx1151/ROCm (or falls back to Vulkan, or CPU) isn't spelled out — check `magnitude models status` on your actual [Strix Halo box](./STRIX-HALO.md) before assuming GPU offload is happening. Given the GS63 finding above, also don't assume the catalog has anything compatible for that hardware either until `magnitude catalog list` confirms it.
 > - **No MLX on Apple Silicon.** Magnitude is llama.cpp everywhere, including Mac. This document's own [MLX section](#mlx-installation-macos-only) and [MAC-MINI-M4.md](./MAC-MINI-M4.md#alternative-runtimes-ollama-and-lm-studio) both note MLX edges out llama.cpp's Metal backend on Apple Silicon — so Magnitude on a memory-constrained 16GB Mac Mini specifically could be a step down from the MLX setup already recommended there, not an upgrade.

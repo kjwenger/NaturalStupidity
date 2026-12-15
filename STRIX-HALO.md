@@ -1,80 +1,92 @@
 # Strix Halo + ROCm: 128GB Unified Memory LLM Setup
 
 <!-- TOC -->
-* [Strix Halo + ROCm: 128GB Unified Memory LLM Setup](#strix-halo--rocm-128gb-unified-memory-llm-setup)
-  * [The Unified Memory Model (Read This First)](#the-unified-memory-model-read-this-first)
-  * [BIOS Configuration](#bios-configuration)
-  * [Kernel / GRUB Configuration](#kernel--grub-configuration)
-    * [Sizing the GTT Aperture for 128GB](#sizing-the-gtt-aperture-for-128gb)
-  * [ROCm Installation](#rocm-installation)
-    * [Verifying the GPU Is Visible](#verifying-the-gpu-is-visible)
-  * [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151)
-  * [Running a Model](#running-a-model)
-  * [ROCm vs Vulkan: Which Backend?](#rocm-vs-vulkan-which-backend)
-  * [Quantization Strategy: Why "4-bit" Isn't One Thing](#quantization-strategy-why-4-bit-isnt-one-thing)
-    * [Four Concepts That Get Mixed Up](#four-concepts-that-get-mixed-up)
-    * [KV Cache Math on Hybrid-Attention Models](#kv-cache-math-on-hybrid-attention-models)
-    * [What Actually Works on Strix Halo (and What Doesn't)](#what-actually-works-on-strix-halo-and-what-doesnt)
-    * [Dynamic GGUF: the Right Default Here](#dynamic-gguf-the-right-default-here)
-  * [Recommended Models for a 128GB Strix Halo](#recommended-models-for-a-128gb-strix-halo)
-  * [Models Built or Tuned Specifically for This Hardware](#models-built-or-tuned-specifically-for-this-hardware)
-  * [Perplexity's Open Models](#perplexitys-open-models)
-  * [Fine-Tuning with Unsloth](#fine-tuning-with-unsloth)
-  * [Combining with a Second Machine (e.g. a Mac Mini)](#combining-with-a-second-machine-eg-a-mac-mini)
-    * [Option 1: More Agents, No Extra Tooling (Recommended Starting Point)](#option-1-more-agents-no-extra-tooling-recommended-starting-point)
-    * [Option 2: Asymmetric Task Routing (Small Model on the Mac, Big Model on Strix Halo)](#option-2-asymmetric-task-routing-small-model-on-the-mac-big-model-on-strix-halo)
-    * [Option 3: Model Sharding Across Both Machines (llama.cpp RPC)](#option-3-model-sharding-across-both-machines-llamacpp-rpc)
-  * [vLLM on ROCm (for Concurrent/Throughput Workloads)](#vllm-on-rocm-for-concurrentthroughput-workloads)
-  * [Strata on gfx1151 (Strix Halo)](#strata-on-gfx1151-strix-halo)
-    * [Building It](#building-it)
-    * [What's On by Default, and What Isn't](#whats-on-by-default-and-what-isnt)
-    * [Measured (Ryzen AI Max+ 395, 128GB, gfx1151)](#measured-ryzen-ai-max-395-128gb-gfx1151)
-  * [Using the NPU (XDNA2)](#using-the-npu-xdna2)
-    * [Requirements](#requirements)
-    * [Installing FastFlowLM via Lemonade](#installing-fastflowlm-via-lemonade)
-    * [What the NPU Is Actually Good For Here](#what-the-npu-is-actually-good-for-here)
-    * [Rougher, More Experimental Alternatives](#rougher-more-experimental-alternatives)
-  * [Troubleshooting and Gotchas](#troubleshooting-and-gotchas)
-  * [Sources](#sources)
-<!-- TOC -->
+
+- [Strix Halo + ROCm: 128GB Unified Memory LLM Setup](#strix-halo--rocm-128gb-unified-memory-llm-setup)
+  - [The Unified Memory Model (Read This First)](#the-unified-memory-model-read-this-first)
+  - [BIOS Configuration](#bios-configuration)
+  - [Kernel / GRUB Configuration](#kernel--grub-configuration)
+    - [Sizing the GTT Aperture for 128GB](#sizing-the-gtt-aperture-for-128gb)
+  - [ROCm Installation](#rocm-installation)
+    - [Verifying the GPU Is Visible](#verifying-the-gpu-is-visible)
+  - [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151)
+  - [Running a Model](#running-a-model)
+  - [ROCm vs Vulkan: Which Backend?](#rocm-vs-vulkan-which-backend)
+  - [Quantization Strategy: Why "4-bit" Isn't One Thing](#quantization-strategy-why-4-bit-isnt-one-thing)
+    - [Four Concepts That Get Mixed Up](#four-concepts-that-get-mixed-up)
+    - [KV Cache Math on Hybrid-Attention Models](#kv-cache-math-on-hybrid-attention-models)
+    - [What Actually Works on Strix Halo (and What Doesn't)](#what-actually-works-on-strix-halo-and-what-doesnt)
+    - [Dynamic GGUF: the Right Default Here](#dynamic-gguf-the-right-default-here)
+  - [Recommended Models for a 128GB Strix Halo](#recommended-models-for-a-128gb-strix-halo)
+  - [Which Model for Which Purpose, at a 96GB GPU Budget](#which-model-for-which-purpose-at-a-96gb-gpu-budget)
+    - [Measured on This Box](#measured-on-this-box)
+    - [Everything Else Recommended for LM Studio, by Purpose](#everything-else-recommended-for-lm-studio-by-purpose)
+    - [Working Out Memory at Full Context Yourself](#working-out-memory-at-full-context-yourself)
+  - [Models Built or Tuned Specifically for This Hardware](#models-built-or-tuned-specifically-for-this-hardware)
+  - [Perplexity's Open Models](#perplexitys-open-models)
+  - [Fine-Tuning with Unsloth](#fine-tuning-with-unsloth)
+  - [Combining with a Second Machine (e.g. a Mac Mini)](#combining-with-a-second-machine-eg-a-mac-mini)
+    - [Option 1: More Agents, No Extra Tooling (Recommended Starting Point)](#option-1-more-agents-no-extra-tooling-recommended-starting-point)
+    - [Option 2: Asymmetric Task Routing (Small Model on the Mac, Big Model on Strix Halo)](#option-2-asymmetric-task-routing-small-model-on-the-mac-big-model-on-strix-halo)
+    - [Option 3: Model Sharding Across Both Machines (llama.cpp RPC)](#option-3-model-sharding-across-both-machines-llamacpp-rpc)
+  - [vLLM on ROCm (for Concurrent/Throughput Workloads)](#vllm-on-rocm-for-concurrentthroughput-workloads)
+  - [Strata on gfx1151 (Strix Halo)](#strata-on-gfx1151-strix-halo)
+    - [Building It](#building-it)
+    - [What's On by Default, and What Isn't](#whats-on-by-default-and-what-isnt)
+    - [Measured (Ryzen AI Max+ 395, 128GB, gfx1151)](#measured-ryzen-ai-max-395-128gb-gfx1151)
+  - [hipEngine on gfx1151 (Strix Halo)](#hipengine-on-gfx1151-strix-halo)
+  - [Using the NPU (XDNA2)](#using-the-npu-xdna2)
+    - [Requirements](#requirements)
+    - [Installing FastFlowLM via Lemonade](#installing-fastflowlm-via-lemonade)
+    - [What the NPU Is Actually Good For Here](#what-the-npu-is-actually-good-for-here)
+    - [Rougher, More Experimental Alternatives](#rougher-more-experimental-alternatives)
+  - [Troubleshooting and Gotchas](#troubleshooting-and-gotchas)
+  - [Sources](#sources)
+  <!-- TOC -->
 
 This is a hardware-specific companion to [RUNTIMES.md](./RUNTIMES.md) — that document covers local LLM runtimes in general (LM Studio, Ollama, MLX, EXO, Lemonade, Unsloth Studio, llama.cpp, vLLM); this one is about getting the most out of an **AMD Ryzen AI Max+ 300-series ("Strix Halo") APU with 128GB of unified LPDDR5X memory** (this repo's own BosGameM5 box), on Linux, via ROCm — plus how to put a second machine (e.g. a 16GB Mac Mini M4) to work alongside it.
 
 ## The Unified Memory Model (Read This First)
 
-Strix Halo has no discrete VRAM. The Radeon 8060S iGPU (gfx1151, RDNA 3.5, 40 compute units) shares the same LPDDR5X pool as the CPU. Linux will often report something absurd like **1 GiB of "VRAM"** — that is *not* your ceiling. That 1 GiB is a small BIOS-carved framebuffer; the GPU actually reaches the rest of system memory through a much larger **GTT/TTM aperture**, sized by kernel boot parameters, not the BIOS framebuffer setting. Don't panic at `rocm-smi` showing 1 GiB — check the GTT limit instead.
+Strix Halo has no discrete VRAM. The Radeon 8060S iGPU (gfx1151, RDNA 3.5, 40 compute units) shares the same LPDDR5X pool as the CPU. Linux will often report something absurd like **1 GiB of "VRAM"** — that is _not_ your ceiling. That 1 GiB is a small BIOS-carved framebuffer; the GPU actually reaches the rest of system memory through a much larger **GTT/TTM aperture**, sized by kernel boot parameters, not the BIOS framebuffer setting. Don't panic at `rocm-smi` showing 1 GiB — check the GTT limit instead.
 
-This matters because it's the whole reason "how much VRAM do I have" is a *kernel config* question on this hardware, not a hardware spec question — and it's the first thing every setup guide gets wrong if you skip it.
+This matters because it's the whole reason "how much VRAM do I have" is a _kernel config_ question on this hardware, not a hardware spec question — and it's the first thing every setup guide gets wrong if you skip it.
 
 ## BIOS Configuration
 
 1. **UMA/Graphics memory allocation:** set to **512MB, or `Auto`** — not the vendor's larger fixed options.
 
-   Many Strix Halo boards, including BOSGAME's M5, expose this as **Advanced → GFX Configuration → iGPU Configuration → UMA_SPECIFIED**, which then unlocks a **UMA Frame Buffer Size** slider — on a 128GB board this typically tops out at **96GB**. That 96GB ceiling is a *fixed, static* carve-out aimed at Windows (where AMD Adrenalin's own "Variable Graphics Memory" slider works the same way, also capped around 96GB on this class of hardware) — it permanently reserves that much RAM for the GPU whether you're using it or not, and 96GB is the hard maximum the BIOS will ever hand out, full stop.
+   Many Strix Halo boards, including BOSGAME's M5, expose this as **Advanced → GFX Configuration → iGPU Configuration → UMA_SPECIFIED**, which then unlocks a **UMA Frame Buffer Size** slider — on a 128GB board this typically tops out at **96GB**. That 96GB ceiling is a _fixed, static_ carve-out aimed at Windows (where AMD Adrenalin's own "Variable Graphics Memory" slider works the same way, also capped around 96GB on this class of hardware) — it permanently reserves that much RAM for the GPU whether you're using it or not, and 96GB is the hard maximum the BIOS will ever hand out, full stop.
 
    **On Linux this setting works against you.** Leave `UMA_SPECIFIED` off entirely (back to `Auto`, or the smallest explicit option if `Auto` isn't offered) and let the kernel's TTM/GTT mechanism do the real allocation instead, in [Kernel / GRUB Configuration](#kernel--grub-configuration) below — it can exceed the BIOS's 96GB ceiling (up to ~124GB is realistic, see the sizing table below), costs nothing when idle since it's demand-mapped rather than permanently reserved, and — per AMD's own ROCm docs — carries no performance penalty versus a BIOS-reserved framebuffer, because it's all the same physical LPDDR5X either way.
+
 2. **IOMMU:** leave enabled unless you have a specific reason not to. Fully disabling it (`amd_iommu=off`) is reported to give a small (~6%) throughput bump on some setups, but it also disables IOMMU-based isolation **and the NPU** — the `amdxdna` driver refuses to initialize without IOMMU (it needs carveout memory that only exists when IOMMU is on), so `amd_iommu=off` and [using the NPU](#using-the-npu-xdna2) below are mutually exclusive. A middle ground some ROCm/vLLM setups use instead is **IOMMU passthrough** (`iommu=pt`, set at the kernel/GRUB level below) — keeps IOMMU nominally on (so the NPU still works) while avoiding most of the translation overhead. This is also what the GRUB line in [Kernel / GRUB Configuration](#kernel--grub-configuration) below already uses, so if you've followed this document's own setup, the NPU's IOMMU requirement is already satisfied. Pick disable-entirely only if this box is a dedicated inference appliance you don't otherwise care about isolating — and don't plan to use the NPU.
 3. **TDP / power mode:** optional — some guides bump this to 85W for sustained inference throughput on APUs that ship with a lower default.
 
 ## Kernel / GRUB Configuration
 
-**Yes, this is the "dynamic" part of the answer:** once the BIOS UMA setting is out of the way, how much memory the GPU can use becomes a Linux kernel parameter, changeable any time by editing GRUB and rebooting — no trip back into BIOS setup required, and no permanent commitment the way the BIOS slider is. It's not a *live/hot* change without a reboot (see the `amd-ttm` tool below for the closest thing to that), but it's a normal `reboot`, not a firmware reconfiguration.
+**Yes, this is the "dynamic" part of the answer:** once the BIOS UMA setting is out of the way, how much memory the GPU can use becomes a Linux kernel parameter, changeable any time by editing GRUB and rebooting — no trip back into BIOS setup required, and no permanent commitment the way the BIOS slider is. It's not a _live/hot_ change without a reboot (see the `amd-ttm` tool below for the closest thing to that), but it's a normal `reboot`, not a firmware reconfiguration.
 
 You need a reasonably recent kernel — **6.18+ is recommended** for the current two-parameter approach below (older guides used `amdgpu.gttsize` alone; that parameter is now considered deprecated in favor of the `ttm.*` pair). Check yours:
+
 ```bash
 uname -r
 ```
 
 Edit `/etc/default/grub`:
+
 ```bash
 sudo nano /etc/default/grub
 ```
 
 Add (or extend) `GRUB_CMDLINE_LINUX_DEFAULT` — **both `ttm.pages_limit` and `ttm.page_pool_size` must be set to the same value**:
-```
+
+```text
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash iommu=pt ttm.pages_limit=<pages> ttm.page_pool_size=<pages>"
 ```
+
 Then regenerate GRUB and reboot:
+
 ```bash
 # Debian/Ubuntu
 sudo update-grub
@@ -86,6 +98,7 @@ sudo reboot
 ```
 
 **A friendlier alternative to hand-editing GRUB:** AMD ships an `amd-ttm` helper as part of `amd-debug-tools`:
+
 ```bash
 sudo apt install pipx
 pipx ensurepath
@@ -95,6 +108,7 @@ amd-ttm                # query current setting
 sudo amd-ttm --set <NUM>    # set pages_limit + page_pool_size together
 sudo amd-ttm --clear        # revert
 ```
+
 It still requires a reboot to take effect, same as editing GRUB directly, but it handles the arithmetic and keeps both parameters in sync for you.
 
 ### Sizing the GTT Aperture for 128GB
@@ -104,7 +118,7 @@ It still requires a reboot to take effect, same as editing GRUB directly, but it
 Published guides for 128GB Strix Halo boxes allocate anywhere from ~115GB (conservative, ~13GB left for the OS) to ~124GB (aggressive, ~4GB left) to the GPU — leave a headroom amount that matches how you actually use this machine, not a fixed percentage:
 
 | Profile                                        | GPU allocation | Host headroom | `ttm.pages_limit` = `ttm.page_pool_size` |
-|------------------------------------------------|----------------|---------------|------------------------------------------|
+| ---------------------------------------------- | -------------- | ------------- | ---------------------------------------- |
 | Desktop (browser, IDE, etc. running alongside) | 112 GB         | 16 GB         | `29360128`                               |
 | Balanced (recommended default)                 | 120 GB         | 8 GB          | `31457280`                               |
 | Dedicated inference box (headless)             | 124 GB         | 4 GB          | `32505856`                               |
@@ -114,16 +128,19 @@ Published guides for 128GB Strix Halo boxes allocate anywhere from ~115GB (conse
 Start with **Balanced**. Push toward Dedicated only once you're confident nothing else on the box needs headroom — an out-of-memory GPU allocation under ROCm on this platform tends to manifest as a KFD driver hang (spinning, unresponsive), not a clean error, so don't be aggressive on a machine you also use for daily work.
 
 **Verify after reboot:**
+
 ```bash
 cat /sys/module/ttm/parameters/p* | awk '{print $1 / (1024 * 1024 / 4)}'
 ```
+
 Both lines printed should match, and the number is your effective GPU-accessible memory in GB.
 
 ## ROCm Installation
 
-Pin **ROCm 7.2.2** for llama.cpp — it's the version multiple independent Strix Halo build guides confirm has working gfx1151 device libraries. Newer official ROCm point releases have been reported to *drop* gfx1151 support in some intermediate builds, so don't blindly `apt upgrade` ROCm packages later without checking. Follow AMD's [ROCm install docs](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) for your distro to get it installed to `/opt/rocm-7.2.2`.
+Pin **ROCm 7.2.2** for llama.cpp — it's the version multiple independent Strix Halo build guides confirm has working gfx1151 device libraries. Newer official ROCm point releases have been reported to _drop_ gfx1151 support in some intermediate builds, so don't blindly `apt upgrade` ROCm packages later without checking. Follow AMD's [ROCm install docs](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) for your distro to get it installed to `/opt/rocm-7.2.2`.
 
 Make sure your user is in the right groups (log out/in, or reboot, after this):
+
 ```bash
 sudo usermod -aG render,video $USER
 ```
@@ -134,6 +151,7 @@ sudo usermod -aG render,video $USER
 /opt/rocm-7.2.2/bin/rocminfo | grep -m1 -A2 gfx1151
 /opt/rocm-7.2.2/bin/rocm-smi --showmeminfo vram | head
 ```
+
 Don't be alarmed if `rocm-smi` reports only ~1 GiB of VRAM here — see [The Unified Memory Model](#the-unified-memory-model-read-this-first) above. What matters is that `gfx1151` shows up at all.
 
 ## Building llama.cpp for gfx1151
@@ -177,6 +195,7 @@ export AMD_SERIALIZE_KERNEL=3   # helps surface real errors instead of silent co
 ```
 
 Notes on the flags:
+
 - `-ngl 99` — offload all layers to GPU.
 - `-dio` (direct I/O) — reported as effectively required for models larger than ~6GB on this HIP build; without it, loading a large model can hang rather than fail cleanly. Given every model in [Recommended Models](#recommended-models-for-a-128gb-strix-halo) below is well past that threshold, treat this as non-optional here.
 - `--no-mmap` — recommended on Strix Halo for GPU backends, and close to mandatory for MoE/hybrid models under memory pressure; without it (and without a cgroup memory budget), overflowing the GTT aperture has been observed to cause KFD driver thrashing rather than a clean failure.
@@ -190,19 +209,21 @@ Rough expectations on this hardware: a 26-27B dense/hybrid model at Q4 cold-load
 Everything above builds the **HIP/ROCm backend**. llama.cpp also has a **Vulkan backend** (`-DGGML_VULKAN=ON`) that works on gfx1151 through the open-source RADV/Mesa driver — no ROCm install, no version pinning, no `HSA_OVERRIDE_GFX_VERSION` at all. It's worth knowing about because the performance story between the two is genuinely workload-dependent, not a clean win for either side, and it's changed as both stacks have matured:
 
 | Workload                                                                       | Winner       | Rough margin (varies by model/build) |
-|--------------------------------------------------------------------------------|--------------|--------------------------------------|
+| ------------------------------------------------------------------------------ | ------------ | ------------------------------------ |
 | Prompt processing / prefill (long input: RAG, codebase context, summarization) | **ROCm/HIP** | ~20-48% faster                       |
 | Token generation / decode (long output: chat, creative writing)                | **Vulkan**   | ~13-28% faster                       |
 
-In other words: if your workload is "feed it a lot of context, get a short answer," ROCm wins. If it's "short prompt, long generated response," Vulkan wins. Coding agents tend to do a lot of both (large context ingestion *and* long generated diffs/explanations), so there's no universal answer — benchmark your actual workload if it matters to you, or just pick ROCm as the default this document builds around (since the rest of this guide, and [vLLM below](#vllm-on-rocm-for-concurrentthroughput-workloads), is ROCm-based) and reach for a Vulkan build if decode speed on long generations is your bottleneck.
+In other words: if your workload is "feed it a lot of context, get a short answer," ROCm wins. If it's "short prompt, long generated response," Vulkan wins. Coding agents tend to do a lot of both (large context ingestion _and_ long generated diffs/explanations), so there's no universal answer — benchmark your actual workload if it matters to you, or just pick ROCm as the default this document builds around (since the rest of this guide, and [vLLM below](#vllm-on-rocm-for-concurrentthroughput-workloads), is ROCm-based) and reach for a Vulkan build if decode speed on long generations is your bottleneck.
 
 **Building the Vulkan alternative** (much simpler — no ROCm dependency at all):
+
 ```bash
 sudo apt install libvulkan-dev glslc
 
 cmake -B build-vulkan -G Ninja -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build-vulkan -j --target llama-server
 ```
+
 Run it the same way as the HIP build (same `llama-server` flags); no `ROCM_HOME`/`HSA_OVERRIDE_GFX_VERSION` needed. Keep the two builds in separate directories (`build` vs `build-vulkan`) if you want both available.
 
 ## Quantization Strategy: Why "4-bit" Isn't One Thing
@@ -216,22 +237,24 @@ A "4-bit quant" download can mean four different things, and mixing them up is w
 1. **Numeric representation** — the actual data type: FP8, INT4, NVFP4, ternary, etc.
 2. **Quantization algorithm** — the math used to decide how to round weights with minimal error: AWQ, GPTQ, importance-matrix (imatrix) calibration.
 3. **Container format** — how it's packaged on disk: GGUF, EXL3, safetensors.
-4. **Inference kernel** — the actual code executing the matmuls on *your* hardware: a ROCm/HIP kernel, a CUDA kernel, Metal.
+4. **Inference kernel** — the actual code executing the matmuls on _your_ hardware: a ROCm/HIP kernel, a CUDA kernel, Metal.
 
-**GGUF is a container, not a quantization method.** Two GGUF files can use completely different algorithms and bit depths per tensor. This is also why quantization *quality* is a representation+algorithm question, while quantization *speed* is a representation+hardware+kernel question — a format tuned for one architecture (Nvidia Blackwell's native FP4 tensor cores, Apple Silicon's affine 4-bit via MLX) tells you nothing about how it'll run on ROCm/gfx1151.
+**GGUF is a container, not a quantization method.** Two GGUF files can use completely different algorithms and bit depths per tensor. This is also why quantization _quality_ is a representation+algorithm question, while quantization _speed_ is a representation+hardware+kernel question — a format tuned for one architecture (Nvidia Blackwell's native FP4 tensor cores, Apple Silicon's affine 4-bit via MLX) tells you nothing about how it'll run on ROCm/gfx1151.
 
 ### KV Cache Math on Hybrid-Attention Models
 
 Modern mid-size models (Qwen3.8-27B and similar) are **hybrid**: most layers use cheap linear attention (Gated DeltaNet — O(1) per token, no growing KV cache), while a minority of layers use full attention (which does need a KV cache that grows with context). For Qwen3.8-27B specifically: 64 total layers, only 16 use full gated attention, the remaining 48 use Gated DeltaNet.
 
 For the full-attention layers, per-token KV cache size is:
-```
+
+```text
 layers × kv_heads × head_dim × 2 (K and V) × bytes_per_element
 ```
+
 For Qwen3.8-27B's 16 full-attention layers (4 KV heads, head dim 256), that's `16 × 4 × 256 × 2 = 32,768` values/token — 64 KiB/token at 16-bit precision. That scales to:
 
 | Context                  | KV cache @ FP16 | KV cache @ 8-bit | KV cache @ 4-bit |
-|--------------------------|-----------------|------------------|------------------|
+| ------------------------ | --------------- | ---------------- | ---------------- |
 | 32K tokens               | ~2 GB           | ~1 GB            | ~0.5 GB          |
 | 128K tokens              | ~8 GB           | ~4 GB            | ~2 GB            |
 | 262K tokens (native max) | ~16 GB          | ~8.5 GB          | ~4.5 GB          |
@@ -246,8 +269,8 @@ The video (correctly) surveys several 4-bit approaches — but most of them are 
 - **NVFP4** — requires Nvidia Blackwell's native FP4 tensor cores. Not usable on any AMD hardware, including Strix Halo.
 - **MLX 4-bit affine quantization** — Apple Silicon only, via the unified-memory-but-different `mlx-lm` runtime (see [RUNTIMES.md — MLX](./RUNTIMES.md#mlx-installation-macos-only)). Not usable here.
 - **AMD's own low-precision path is MXFP4 via Quark** — the AMD-side answer to Nvidia's NVFP4, but tooling and model availability for it lags; treat it as emerging rather than the safe default today.
-- **Calibrated INT4 (AWQ/GPTQ/AutoRound), served via vLLM** — this *does* work on ROCm, and is the right choice once you're serving concurrent requests rather than a single interactive session (see [vLLM on ROCm](#vllm-on-rocm-for-concurrentthroughput-workloads) below).
-- **Bonsai 27B (ternary, ~1.71 bits/weight)** — a genuinely different category: it's a from-scratch low-bit *retraining* of Qwen3.6-27B by PrismML (not a post-training quant of Qwen3.8), using custom ternary kernels, at ~5.9GB. It recovers math ability well but shows a real drop in tool-calling and complex instruction-following — worth trying as a curiosity for a phone/tiny-footprint use case, not as your daily driver on a 128GB box that doesn't need to compress that hard.
+- **Calibrated INT4 (AWQ/GPTQ/AutoRound), served via vLLM** — this _does_ work on ROCm, and is the right choice once you're serving concurrent requests rather than a single interactive session (see [vLLM on ROCm](#vllm-on-rocm-for-concurrentthroughput-workloads) below).
+- **Bonsai 27B (ternary, ~1.71 bits/weight)** — a genuinely different category: it's a from-scratch low-bit _retraining_ of Qwen3.6-27B by PrismML (not a post-training quant of Qwen3.8), using custom ternary kernels, at ~5.9GB. It recovers math ability well but shows a real drop in tool-calling and complex instruction-following — worth trying as a curiosity for a phone/tiny-footprint use case, not as your daily driver on a 128GB box that doesn't need to compress that hard.
 
 ### Dynamic GGUF: the Right Default Here
 
@@ -260,7 +283,7 @@ Look for the `UD-` prefix on Hugging Face (e.g. `UD-Q4_K_XL`, `UD-Q4_K_M`, `UD-Q
 This complements — and updates — the hardware-specific recommendations already in [RUNTIMES.md — Recommended Models from Claude](./RUNTIMES.md#recommended-models-from-claude), which targets this exact class of hardware (Ryzen AI Max 300-series / Radeon 8060S, 128GB). With the memory budget from [Sizing the GTT Aperture](#sizing-the-gtt-aperture-for-128gb) above (112-124GB usable), reasonable picks:
 
 | Model                                                                          | Size on disk (approx.) | Notes                                                                                                                                                                                                      |
-|--------------------------------------------------------------------------------|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------------------------------------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unsloth/Qwen3.8-27B-GGUF` (`UD-Q6_K_XL` or `UD-Q8_K_XL`)                      | ~22-29 GB              | Hybrid attention, 262K native context — see the KV-cache math above. Huge headroom for context at this size on a 128GB box; a good default for interactive agent use.                                      |
 | `unsloth/Qwen3-Coder-Next-GGUF` (`UD-Q8_K_XL`)                                 | ~85 GB                 | MoE (80B total, 3B active) — fast decode despite the large total size; comfortable fit at any GTT profile, still leaves real room for a long context.                                                      |
 | `Qwen/Qwen3.6-35B-A3B` (MoE, 3B active)                                        | ~24 GB in BF16         | Good middle ground; also the model the vLLM/ROCm toolbox guide below defaults to.                                                                                                                          |
@@ -268,7 +291,65 @@ This complements — and updates — the hardware-specific recommendations alrea
 | GPT-OSS-120B (`UD-` GGUF, MXFP4)                                               | ~65 GB                 | High-end pick; at 128GB there's real headroom left for context — check the actual file size against your chosen GTT profile before committing.                                                             |
 | Qwen3-235B-A22B (MoE, 22B active) at a low-bit UD quant (~88 GB, `UD-Q2_K_XL`) | ~88 GB                 | Only realistically fits once you're past 96GB — the extra 32GB on this box specifically opens the door to this one. Tight on context at any GTT profile; use the "Dedicated" profile if you go this route. |
 
-Always check the actual on-disk size and context-length trade-off for the *specific* quant file you pick against the KV-cache table above — "it downloaded" isn't the same as "it fits with the context length you actually need."
+Always check the actual on-disk size and context-length trade-off for the _specific_ quant file you pick against the KV-cache table above — "it downloaded" isn't the same as "it fits with the context length you actually need."
+
+## Which Model for Which Purpose, at a 96GB GPU Budget
+
+Everything above sizes for the full 128GB box (112-124GB via the GTT/TTM parameters). This section instead targets the **96GB carve-out this repo's BosGameM5 actually runs day-to-day** (the figure [ORCHESTRATION.md](./ORCHESTRATION.md) calls the "96 GiB GPU carve-out" throughout its LM Studio sections) — tighter than the 112GB "Desktop" profile above, so a model whose weights alone approach 90GB leaves little to no room for KV cache or the OS, regardless of how comfortably it fits at 120GB+.
+
+### Measured on This Box
+
+These three are the only entries here with numbers actually taken from this hardware, not estimated from param count:
+
+| Model                                                                         | Purpose                                                                                                                | Architecture                               | Prompt tok/s  | Output tok/s | Weights                                                    | KV cache @ full context                                 | Total @ full context | Fits in 96GB?                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------- | ------------ | ---------------------------------------------------------- | ------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qwen3-coder-next` (Q6_K)                                                     | **Agentic coding / tool-calling** — the daily driver for Claude Code and every other harness in [CLI.md](./CLI.md)     | 80B total, 3B active MoE, hybrid attention | ~650-720      | 42-50        | ~66 GiB                                                    | ~6 GiB @ 262144 ctx                                     | **~72 GiB**          | ✅ comfortable — ~24 GiB left for OS/other sessions                                                                                                                                                                                                  |
+| `qwen3.8-27b`                                                                 | **Heavy reasoning** — the better choice for a hard problem that needs careful chain-of-thought, at the cost of speed   | 27B dense, hybrid attention                | ~197 (median) | ~16          | ~17 GiB                                                    | ~16 GiB @ 262144 ctx                                    | **~33 GiB**          | ✅ very comfortable — leaves room to run alongside a second small model                                                                                                                                                                              |
+| `Qwen3.8-Flash-Next` via [Strata](#strata-on-gfx1151-strix-halo), `UD-IQ4_XS` | **Heavy reasoning at higher throughput** than the dense 27B, when Strata's experimental engine is worth the setup cost | 125B total, 24,576 experts, 10 active, MoE | ~1,290-1,320  | ~51-54       | ~80 GiB (Strata's own recommendation floor for this quant) | not separately broken out by the project's measurements | **~80 GiB+**         | ⚠️ tight — Strata's "~80GB of memory" guidance already consumes most of the 96GB budget; see [Strata's unified-memory handling](#strata-on-gfx1151-strix-halo) note on `--expert-cache` sizing before trying this at 96GB rather than the full 128GB |
+
+`qwen3-coder-next` and `qwen3.8-27b` **don't fit together** at full context — see [ORCHESTRATION.md's note on this](./ORCHESTRATION.md#choosing-the-model-reading-the-prompt-is-the-bottleneck) — so treat the table above as "pick one per session," not a combined budget.
+
+### Everything Else Recommended for LM Studio, by Purpose
+
+None of the rows below have been run on this box; sizes are calculated from params × a standard bytes-per-parameter figure for the stated quant (Q4_K_M ≈ 0.58 B/param, Q5_K_M ≈ 0.68, Q6_K ≈ 0.79, Q8_0 ≈ 1.02, F16 ≈ 2.0, MXFP4 ≈ 0.5 — the same method [STRIX-HALO.md's own 128GB table](#recommended-models-for-a-128gb-strix-halo) and [RUNTIMES.md's Claude-recommended table](./RUNTIMES.md#recommended-models-from-claude) use), and speed is this document's own established rule of thumb — **dense models in the teens of tok/s for 70B-class, faster for MoE, scaling roughly with active-parameter count** — not a per-model benchmark. Verify the real on-disk size before committing; see [Quantization Strategy](#quantization-strategy-why-4-bit-isnt-one-thing) for why two files both labeled the same bit depth can still differ.
+
+| Purpose                    | Model                                                                                                                     | Params (total/active)                                                                     | Quant · approx. weights                                                                                          | Est. decode tok/s                                                            | Fits in 96GB @ full context?                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agentic coding             | [Qwen3 Coder 30B A3B Instruct](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF)                          | 30B / 3B active, MoE                                                                      | UD-Q8_K_XL · ~30 GiB                                                                                             | ~45-60 (smaller MoE, similar family to `qwen3-coder-next`)                   | ✅ comfortable                                                                                                                                                                               |
+| Agentic coding             | [Devstral Small 2507](https://huggingface.co/lmstudio-community/Devstral-Small-2507-GGUF) (vision)                        | 24B dense                                                                                 | Q4_K_M · ~14 GiB                                                                                                 | ~18-22 (dense, between the 27B and smaller dense tiers)                      | ✅ comfortable                                                                                                                                                                               |
+| Agentic coding             | Devstral Small 2507 (unsloth)                                                                                             | 24B dense                                                                                 | UD-Q8_K_XL · ~24 GiB                                                                                             | ~18-22                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Agentic coding             | [Qwen 2.5 Coder 32B](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-32B-GGUF)                                    | 32B dense                                                                                 | Q8_0 (upgrade) · ~34 GiB                                                                                         | ~14-18                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Agentic coding             | [Qwen 2.5 Coder 14B Instruct](https://huggingface.co/lmstudio-community/Qwen2.5-Coder-14B-Instruct-GGUF)                  | 14B dense                                                                                 | Q4_K_M · ~8 GiB                                                                                                  | ~30-45 (small dense, fast)                                                   | ✅ comfortable                                                                                                                                                                               |
+| Agentic coding             | [CodeLlama 70B Instruct](https://huggingface.co/TheBloke/CodeLlama-70B-Instruct-GGUF)                                     | 70B dense                                                                                 | Q5_K_M · ~48 GiB                                                                                                 | ~10-15                                                                       | ⚠️ tight at full context — see the Llama-3-70B-family KV-cache math below                                                                                                                    |
+| Agentic coding             | [Devstral 2 123B Instruct 2512](https://huggingface.co/bartowski/mistralai_Devstral-2-123B-Instruct-2512-GGUF)            | 123B dense                                                                                | Q4_K_M · ~75 GiB                                                                                                 | ~6-10                                                                        | ❌ unlikely at full context — weights alone leave little room; better suited to the 112-124GB profiles above                                                                                 |
+| Heavy reasoning            | [QwQ 32B](https://huggingface.co/lmstudio-community/QwQ-32B-GGUF)                                                         | 32B dense, reasoning-tuned                                                                | Q8_0 (upgrade) · ~34 GiB                                                                                         | ~14-18                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Heavy reasoning            | [DeepSeek R1 0528 Qwen3 8B](https://huggingface.co/lmstudio-community/DeepSeek-R1-0528-Qwen3-8B-GGUF)                     | 8B dense distill                                                                          | Q4_K_M · ~4.6 GiB                                                                                                | ~35-50                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Heavy reasoning            | [DeepSeek R1 Distill Llama 70B](https://huggingface.co/lmstudio-community/DeepSeek-R1-Distill-Llama-70B-GGUF)             | 70B dense                                                                                 | Q8_0 · ~75 GiB                                                                                                   | ~10-15                                                                       | ⚠️ tight — Llama-3-70B architecture; see the KV-cache worked example below                                                                                                                   |
+| Heavy reasoning            | [Qwen3 235B A22B Instruct 2507](https://huggingface.co/unsloth/Qwen3-235B-A22B-Instruct-2507-GGUF)                        | 235B / 22B active, MoE                                                                    | UD-Q2_K_XL · ~88 GiB                                                                                             | ~15-25 (MoE, but huge weight footprint)                                      | ❌ **does not fit at 96GB** — this is the exact model [the 128GB table above](#recommended-models-for-a-128gb-strix-halo) already flags as "only realistically fits once you're past 96GB"   |
+| General-purpose chat       | [Llama 3.3 70B Instruct](https://huggingface.co/lmstudio-community/Llama-3.3-70B-Instruct-GGUF)                           | 70B dense                                                                                 | Q8_0 (upgrade) · ~75 GiB                                                                                         | ~10-15                                                                       | ⚠️ tight — same Llama-3-70B KV-cache math as the two rows above                                                                                                                              |
+| General-purpose chat       | [Qwen 2.5 72B Instruct](https://huggingface.co/lmstudio-community/Qwen2.5-72B-Instruct-GGUF)                              | 72B dense                                                                                 | Q8_0 · ~77 GiB                                                                                                   | ~10-15                                                                       | ⚠️ tight                                                                                                                                                                                     |
+| General-purpose chat       | [Mistral Large Instruct 2411](https://huggingface.co/lmstudio-community/Mistral-Large-Instruct-2411-GGUF)                 | 123B dense                                                                                | Q5_K_M (upgrade) · ~87 GiB                                                                                       | ~6-10                                                                        | ❌ unlikely at full context                                                                                                                                                                  |
+| General-purpose chat       | [GPT-OSS 120B](https://huggingface.co/lmstudio-community/gpt-oss-120b-GGUF)                                               | 120B total, MoE                                                                           | MXFP4 · ~65 GiB                                                                                                  | ~20-35 (MoE)                                                                 | ⚠️ tight — fine at shorter context, less room than the figures above suggest once KV cache is added                                                                                          |
+| Vision / multimodal        | [Gemma 3 12B IT](https://huggingface.co/lmstudio-community/gemma-3-12b-it-GGUF)                                           | 12B dense                                                                                 | Q4_K_M · ~7 GiB                                                                                                  | ~35-50                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Vision / multimodal        | [Gemma 3 27B IT QAT](https://huggingface.co/lmstudio-community/gemma-3-27B-it-qat-GGUF)                                   | 27B dense                                                                                 | QAT-Q4_0 · ~14 GiB (QAT/embedding overhead can push this higher — verify the actual download)                    | ~14-18                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Vision / multimodal        | [Llama 4 Scout 17B 16E Instruct](https://huggingface.co/lmstudio-community/Llama-4-Scout-17B-16E-Instruct-GGUF)           | 17B active / 16 experts, MoE (total param count not verified here — check the model card) | Q3_K_L · size not verified here                                                                                  | not estimated — architecture not confirmed                                   | unknown — verify before relying on this one                                                                                                                                                  |
+| Vision / multimodal        | [Mistral Small 3.2 24B Instruct 2506](https://huggingface.co/lmstudio-community/Mistral-Small-3.2-24B-Instruct-2506-GGUF) | 24B dense                                                                                 | Q4_K_M · ~14 GiB                                                                                                 | ~18-22                                                                       | ✅ comfortable                                                                                                                                                                               |
+| Lightweight / fast         | [GPT-OSS 20B](https://huggingface.co/unsloth/gpt-oss-20b-GGUF)                                                            | 20B total, MoE                                                                            | F16 · ~40 GiB (full precision — unusually large for a "lightweight" pick; a quantized GGUF would be far smaller) | ~25-40                                                                       | ✅ comfortable, but check whether a quantized build suits you better                                                                                                                         |
+| Embeddings / RAG retrieval | [`perplexity-ai/pplx-embed-v2-late-9b`](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b)                       | 7.4B active                                                                               | safetensors                                                                                                      | not applicable — throughput isn't the relevant metric for an embedding model | ✅ comfortable; **not servable through LM Studio's own endpoint** — see [Perplexity's Open Models](#perplexitys-open-models) above for why (late-interaction, needs `sentence-transformers`) |
+| Embeddings / RAG retrieval | [`perplexity-ai/pplx-embed-v2-late-0.6b`](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b)                   | 340M active                                                                               | safetensors                                                                                                      | not applicable                                                               | ✅ comfortable; same Python-only caveat as above                                                                                                                                             |
+
+### Working Out Memory at Full Context Yourself
+
+For the handful of rows above flagged ⚠️/❌, "weights" is only part of the budget — the KV cache can add tens of GB at long context on a model that uses standard (non-hybrid) attention throughout, unlike `qwen3-coder-next` and `qwen3.8-27b` above. The **Llama-3.1/3.3-70B architecture** (which covers both `DeepSeek R1 Distill Llama 70B` and `Llama 3.3 70B Instruct` in the table above — it's a published Meta spec, not an estimate: 80 layers, 8 KV heads, head dim 128) works out to:
+
+```text
+2 (K+V) × 80 layers × 8 kv_heads × 128 head_dim × bytes_per_element = per-token KV cache
+```
+
+- At FP16: 2×80×8×128×2 = 327,680 bytes ≈ **320 KiB/token** → ~41 GiB at a 128K context, ~84 GiB at 262K.
+- At `--cache-type-k q8_0 --cache-type-v q8_0` (halves it, same flags as [Running a Model](#running-a-model) above): ~160 KiB/token → **~20 GiB at 128K**, ~42 GiB at 262K.
+
+Add that to the ~75-77 GiB of weights for any of the three Llama-3-70B-family rows above and a 128K context already exceeds 96GB at FP16 KV cache, and is right at the edge even quantized — which is why they're flagged ⚠️ rather than ✅. **Use a shorter context (32K-64K) or accept the quantized KV cache as mandatory, not optional, for this architecture class at 96GB.** For any other model not covered by this worked example, read its `config.json` on Hugging Face for `num_hidden_layers`, `num_key_value_heads`, and `head_dim`, and apply the same formula — or use the [KV Cache Math on Hybrid-Attention Models](#kv-cache-math-on-hybrid-attention-models) section above if the model card says it uses hybrid/linear attention instead (far cheaper, like the two measured models above).
 
 ## Models Built or Tuned Specifically for This Hardware
 
@@ -279,8 +360,11 @@ Beyond generic Dynamic GGUF quants, four genuinely distinct categories of "AMD/S
 **2. AMD's Instella-MoE** — a model AMD trained from scratch (not just quantized) on their own Instinct MI300X/MI325X hardware using ROCm, Primus, and Miles; 16B total / 2.8B active MoE, with weights, data mixtures, training configs, and inference code all published. The closest thing to a genuinely "AMD-native" model. Two caveats: it ships under a **Research RAIL license** (academic/non-commercial use only — fine to experiment with personally, not something to build a service around), and AMD hasn't published a GGUF or consumer-inference path for it — running it on this box today means converting/quantizing it yourself.
 
 **3. Community "ROCmFP4" GGUF quants + speculative decoding, tuned specifically for gfx1151** — the most eye-catching numbers of the three. Repos like `kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF` pair a ROCmFP4-quantized model with a small multi-token-prediction (MTP) draft model for speculative decoding, benchmarked at **30.30 tok/s decode versus ~10.70-13.46 tok/s for a standard Q4_K_M build** — tested on a Ryzen AI Max+ 395, this repo's own hardware. That's a real, substantial speedup, but it comes with two costs worth weighing honestly rather than just chasing the headline number:
-- It requires a **non-mainline "ROCmFPX" fork** of llama.cpp — `ggml types 100-106` used by these files don't exist in upstream llama.cpp, which rejects them outright. That means giving up the officially-maintained build in [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151) above, with the usual fork risks: it may lag upstream features, may not stay maintained, and has a much smaller community to troubleshoot with.
+
+- It requires [**ROCmFPX**](https://github.com/charlie12345/ROCmFPX) — a non-mainline fork of llama.cpp (MIT, 440+ stars) adding experimental 2/3/4/6/8-bit AMD-specific GGUF formats via HIP and Vulkan kernels; `ggml types 100-106` used by these files don't exist in upstream llama.cpp, which rejects them outright. gfx1151 is ROCmFPX's own primary tested target (RDNA2/3/4 are also covered), so it's more established than "community patch" suggests, but adopting it still means giving up the officially-maintained build in [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151) above, with the usual fork risks: it may lag upstream features, may not stay maintained, and has a much smaller community to troubleshoot with.
 - **No prompt caching** — the fork forces full prompt reprocessing on every turn ("forcing full prompt re-processing due to lack of cache data" is the reported llama.cpp log line) because of how it handles this architecture's hybrid attention. For a single long generation that barely matters. For the **multi-turn, growing-context agentic workflows this whole document — and the CLI harnesses in [CLI.md](./CLI.md) — are built around**, reprocessing the entire conversation from scratch every turn is a real regression, not a footnote. Whether the decode-speed win is worth that trade-off depends entirely on your actual usage pattern: a single big one-shot generation, sure; a long agent session with growing context, probably not.
+
+A smaller, separate project worth knowing about rather than relying on: [**Super Roc**](https://github.com/kingjones30/superroc) (MIT) packages the same ROCmFP4 idea as its own gfx1151-only engine rather than a llama.cpp patch, adding an OpenAI- _and_ Anthropic-compatible server and a drop-in [Lemonade](./RUNTIMES.md#lemonade-installation) backend — useful if you want the ROCmFP4 speedup without hand-rolling the `/v1/messages` translation [LiteLLM](./PROVIDERS.md#litellm) would otherwise do. It's considerably less established than ROCmFPX (11 stars, effectively a one-person project at the time of writing), and its companion [`strix-halo-quant-lab`](https://github.com/kingjones30/strix-halo-quant-lab) model/benchmark repo has internally inconsistent numbers (it advertises "118 models" in one place and "187 repositories" in another on the same page) — treat both as something to try, not something to depend on.
 
 **4. A different axis entirely: [Colibri](./RUNTIMES.md#colibri-installation)**, not a Strix-Halo-tuned quant but a runtime that changes what "fits" even means here. Rather than choosing a smaller quant of a model that fits in 128GB, Colibri streams a Mixture-of-Experts model's inactive parameters from disk on demand, so models with total sizes far beyond 128GB (GLM-5.2/5.3 at 744B, Kimi K3 at 2.8T) run with as little as 16-25GB of RAM. On this box, 128GB of unified memory clears every model Colibri currently supports with room to spare — the actual constraint becomes NVMe disk space (GLM-5.2 alone is ~372GB on disk) and disk throughput, not RAM. AMD GPU acceleration is via Vulkan, same as category 3 above but without the fork/cache trade-offs — it's a separate engine, not a llama.cpp variant.
 
@@ -292,11 +376,11 @@ Perplexity publishes open weights under [`perplexity-ai`](https://huggingface.co
 
 **Recommended: the late-interaction embedding models.** This fills the gap in this setup: a strong retrieval model for RAG (see [ORCHESTRATION.md — Embeddings](./ORCHESTRATION.md#the-more-realistic-role-embeddings-and-speech-to-text)).
 
-| Model | Size | What it's for |
-|---|---|---|
-| `perplexity-ai/pplx-embed-v2-late-9b` | 7.4B active, safetensors | Best quality. Multimodal: text, images and visual documents (PDF pages, slides). ViDoRe v3 nDCG@10: 65.2% (images), 64.7% (Markdown). MIT license. |
-| `perplexity-ai/pplx-embed-v2-late-0.6b` | 340M active | Same family, much smaller: 62.3% / 61.2% on the same benchmark. Good enough for most text search, and cheap enough to run next to any main model. MIT. |
-| `perplexity-ai/pplx-embed-v2-context-9b-preview` | 9B, preview | Context-aware variant, marked preview. MIT. |
+| Model                                            | Size                     | What it's for                                                                                                                                          |
+| ------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `perplexity-ai/pplx-embed-v2-late-9b`            | 7.4B active, safetensors | Best quality. Multimodal: text, images and visual documents (PDF pages, slides). ViDoRe v3 nDCG@10: 65.2% (images), 64.7% (Markdown). MIT license.     |
+| `perplexity-ai/pplx-embed-v2-late-0.6b`          | 340M active              | Same family, much smaller: 62.3% / 61.2% on the same benchmark. Good enough for most text search, and cheap enough to run next to any main model. MIT. |
+| `perplexity-ai/pplx-embed-v2-context-9b-preview` | 9B, preview              | Context-aware variant, marked preview. MIT.                                                                                                            |
 
 How to run them, and the catches:
 
@@ -320,7 +404,7 @@ How to run them, and the catches:
 
 ## Fine-Tuning with Unsloth
 
-Everything above this point is about *running* models. This box's ROCm setup and 128GB memory budget also make it a legitimately good machine for *training* — and [Unsloth](./RUNTIMES.md#fine-tuning-training--the-one-thing-this-tool-does-that-the-others-cant) is the tool for it, since none of the inference runtimes above (llama.cpp, Ollama, LM Studio, vLLM) can train at all.
+Everything above this point is about _running_ models. This box's ROCm setup and 128GB memory budget also make it a legitimately good machine for _training_ — and [Unsloth](./RUNTIMES.md#fine-tuning-training--the-one-thing-this-tool-does-that-the-others-cant) is the tool for it, since none of the inference runtimes above (llama.cpp, Ollama, LM Studio, vLLM) can train at all.
 
 **This is officially supported, not an experimental stretch:** Unsloth's own AMD documentation names "Strix Halo powered Ryzen AI Max systems" explicitly, with a published collaboration-with-AMD claim of up to 2x faster training and 70% less VRAM usage versus a naive baseline (benchmarked 1.39x faster / 1.33x less memory on a Llama-3.1-8B LoRA run, no accuracy loss). QLoRA, LoRA, and RL workflows are all covered. Install it the same way as [Unsloth Studio](./RUNTIMES.md#unsloth-studio-web-ui--server) or [Unsloth Core](./RUNTIMES.md#unsloth-core-python-library-for-fine-tuning) in RUNTIMES.md — the installer handles ROCm/PyTorch setup itself.
 
@@ -330,7 +414,7 @@ Everything above this point is about *running* models. This box's ROCm setup and
 
 ## Combining with a Second Machine (e.g. a Mac Mini)
 
-A 16GB Mac Mini M4 and this 128GB Strix Halo box are a genuinely useful pair, but not because you literally glue their memory together into one giant pool — a 16GB contribution is a rounding error next to 128GB, and (as [Option 3](#option-3-model-sharding-across-both-machines-llamacpp-rpc) below explains) combining them that way makes everything run at the speed of your *network link*, not your fastest machine. The two setups that are actually worth doing are running them as **two independent lanes** (more throughput) or **two asymmetric roles** (small/fast + large/capable). Both are things you can wire into the harnesses in [CLI.md](./CLI.md) today with zero extra tooling.
+A 16GB Mac Mini M4 and this 128GB Strix Halo box are a genuinely useful pair, but not because you literally glue their memory together into one giant pool — a 16GB contribution is a rounding error next to 128GB, and (as [Option 3](#option-3-model-sharding-across-both-machines-llamacpp-rpc) below explains) combining them that way makes everything run at the speed of your _network link_, not your fastest machine. The two setups that are actually worth doing are running them as **two independent lanes** (more throughput) or **two asymmetric roles** (small/fast + large/capable). Both are things you can wire into the harnesses in [CLI.md](./CLI.md) today with zero extra tooling.
 
 **For the Mac Mini's own setup** — installing MLX, sizing its GPU memory ceiling, model recommendations for 16GB, and exposing it to the network — see the dedicated [MAC-MINI-M4.md](./MAC-MINI-M4.md). The rest of this section covers how the two machines fit together; that document covers the Mac side in the same depth this one covers Strix Halo.
 
@@ -343,7 +427,7 @@ If what you actually want is "more machines for the agents to run on," you alrea
 - **Strix Halo:** `llama-server` (from [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151) above) or Ollama, serving on `0.0.0.0:8080` or `0.0.0.0:11434`.
 - **Mac Mini:** MLX (see [RUNTIMES.md — MLX Installation](./RUNTIMES.md#mlx-installation-macos-only)) or Ollama, serving locally or on `0.0.0.0` on its own port.
 
-Point two *separate* instances of any harness from [CLI.md](./CLI.md) at the two endpoints (e.g. `OPENAI_API_BASE=http://<strix-halo-ip>:8080/v1` in one terminal/session, `OPENAI_API_BASE=http://<mac-mini-ip>:1234/v1` — or just `localhost` if you're running the harness on the Mac itself — in another), and you have two fully independent agents working on two different tasks/repos/branches concurrently. No distributed-inference tooling, no shared cluster to keep in sync, no single point of failure — just two ordinary local-LLM setups your agents happen to be pointed at. This is the highest-value, lowest-effort answer to "get more machines for the agents to run on."
+Point two _separate_ instances of any harness from [CLI.md](./CLI.md) at the two endpoints (e.g. `OPENAI_API_BASE=http://<strix-halo-ip>:8080/v1` in one terminal/session, `OPENAI_API_BASE=http://<mac-mini-ip>:1234/v1` — or just `localhost` if you're running the harness on the Mac itself — in another), and you have two fully independent agents working on two different tasks/repos/branches concurrently. No distributed-inference tooling, no shared cluster to keep in sync, no single point of failure — just two ordinary local-LLM setups your agents happen to be pointed at. This is the highest-value, lowest-effort answer to "get more machines for the agents to run on."
 
 ### Option 2: Asymmetric Task Routing (Small Model on the Mac, Big Model on Strix Halo)
 
@@ -353,29 +437,31 @@ For "use a smaller LLM on the Mac for some processing and the Strix Halo for the
 # Oh My Pi example (~/.omp/agent/models.yml) — see CLI.md's Oh My Pi CLI section
 providers:
   mac-fast:
-    baseUrl: http://<mac-mini-ip>:8080/v1   # mlx_lm.server on the Mac
+    baseUrl: http://<mac-mini-ip>:8080/v1 # mlx_lm.server on the Mac
     api: openai-completions
     apiKey: dummy
     models:
       - id: qwen3.5-9b
 
   strix-heavy:
-    baseUrl: http://localhost:8080/v1        # llama-server on Strix Halo itself
+    baseUrl: http://localhost:8080/v1 # llama-server on Strix Halo itself
     api: openai-completions
     apiKey: dummy
     models:
       - id: qwen3.8-27b
 ```
+
 The same pattern applies to [Kilo Code](./CLI.md#using-kilo-code-with-local-llms-via-lm-studio-and-ollama), [Pi Agent](./CLI.md#using-pi-agent-with-local-llms-via-lm-studio-and-ollama), [Hermes Agent](./CLI.md#using-hermes-agent-with-local-llms-via-lm-studio), [Kimi Code](./CLI.md#using-kimi-code-with-local-llms-via-lm-studio), and [DeepSeek Harness](./CLI.md#using-deepseek-harness-with-local-llms-via-lm-studio) — every one of those already supports multiple named custom providers, so "small model for quick edits/planning, big model for the hard reasoning step" is a config choice, not new infrastructure. Which task goes where is then either a manual `/model` switch, or — for harnesses with an architect/planner + editor split (Aider's `--architect`, Claude Code subagents, Hermes Agent's multi-agent orchestration) — an automatic routing decision the harness already makes for you.
 
 ### Option 3: Model Sharding Across Both Machines (llama.cpp RPC)
 
-If you specifically want to pool memory across both machines to run *one* model too big for 128GB alone (rare, but real for some MoE flagships), two tools can theoretically do this — but only one is actually ready today:
+If you specifically want to pool memory across both machines to run _one_ model too big for 128GB alone (rare, but real for some MoE flagships), two tools can theoretically do this — but only one is actually ready today:
 
-- **EXO** (already covered in [RUNTIMES.md — EXO Installation](./RUNTIMES.md#exo-installation)) is built exactly for this and would be the more elegant choice — *except* its Linux backend is still CPU-only as of this writing (no ROCm/Vulkan support upstream; [tracking issue](https://github.com/exo-explore/exo/issues/434)). Combining a Mac (Metal, fast) with a Strix Halo node running EXO on CPU alone would bottleneck badly and waste the iGPU entirely. Don't use EXO for this pairing yet.
+- **EXO** (already covered in [RUNTIMES.md — EXO Installation](./RUNTIMES.md#exo-installation)) is built exactly for this and would be the more elegant choice — _except_ its Linux backend is still CPU-only as of this writing (no ROCm/Vulkan support upstream; [tracking issue](https://github.com/exo-explore/exo/issues/434)). Combining a Mac (Metal, fast) with a Strix Halo node running EXO on CPU alone would bottleneck badly and waste the iGPU entirely. Don't use EXO for this pairing yet.
 - **llama.cpp's RPC backend** is mature, ROCm-compatible, and the practical choice today. It treats a remote machine as just another device you hand a slice of layers to.
 
 **On the Strix Halo box** (build with `-DGGML_RPC=ON` added to the [existing build command](#building-llamacpp-for-gfx1151)):
+
 ```bash
 cmake -B build -G Ninja \
   -DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151 -DGGML_RPC=ON \
@@ -383,7 +469,8 @@ cmake -B build -G Ninja \
 cmake --build build -j --target llama-server rpc-server
 ```
 
-**On the Mac Mini** (needs the *identical* llama.cpp version/tag — mismatched builds hang at the handshake):
+**On the Mac Mini** (needs the _identical_ llama.cpp version/tag — mismatched builds hang at the handshake):
+
 ```bash
 xcode-select --install
 brew install cmake
@@ -392,11 +479,15 @@ git checkout <same-tag-as-strix-halo>
 cmake -B build -DGGML_RPC=ON -DGGML_METAL=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target rpc-server -j
 ```
+
 Then start the Mac as an RPC worker (16GB machine, so advertise conservatively):
+
 ```bash
 ./build/bin/rpc-server -H 0.0.0.0 -p 50052 -m 12000
 ```
+
 And drive it from Strix Halo as the primary node:
+
 ```bash
 ./build/bin/llama-server \
   -m /path/to/model-too-big-for-128GB-alone.gguf \
@@ -404,9 +495,11 @@ And drive it from Strix Halo as the primary node:
   -ngl 99 --tensor-split 90,12 \
   --host 0.0.0.0 --port 8080
 ```
+
 `--tensor-split 90,12` weights the layer split roughly by each machine's free memory (adjust to taste — it does not need to be exact).
 
 **Before you do this, know the tradeoffs:**
+
 - **`rpc-server` has no authentication.** Only run this on a trusted private network, or tunnel it over Tailscale/WireGuard.
 - **Network quality dominates.** Under ~5ms latency on wired gigabit, overhead is barely noticeable; WiFi has been measured dropping throughput from ~20 tok/s to ~2 tok/s on the same setup. Use Ethernet.
 - **RPC turns "can't run this at all" into "can run this, slowly"** — it does not turn slow into fast, and generation speed bottlenecks at the slowest link in the chain. Given Strix Halo alone already covers most models worth running locally (see the table above), reach for this only when you have a specific model that genuinely doesn't fit in 128GB — for everyday use, [Option 1](#option-1-more-agents-no-extra-tooling-recommended-starting-point) or [Option 2](#option-2-asymmetric-task-routing-small-model-on-the-mac-big-model-on-strix-halo) will serve you better.
@@ -441,6 +534,7 @@ vllm serve Qwen/Qwen3.6-35B-A3B \
 ```
 
 Notes:
+
 - `--gpu-memory-utilization 0.90` — a bit more conservative than the container's own default (0.95); this matches the 128GB reference systems these container images were built against, so 0.95 is also fine to try once you've confirmed stability at 0.90.
 - First request after starting the server is slow (Triton kernel compilation); subsequent requests use the cache at `~/.cache/vllm/`.
 - This exposes the same OpenAI-compatible `/v1/chat/completions` API as everything else in [RUNTIMES.md](./RUNTIMES.md) — point any tool from [CLI.md](./CLI.md) at `http://localhost:8000/v1`.
@@ -478,6 +572,7 @@ cmake --build build-halo --target strata -j 8   # ~25 minutes the first time
 # 3. The prompt-GEMM tuning table (without it, prompts fall back to plain hipBLAS and are slower)
 export STRATA_HIPBLASLT_TUNING=$PWD/tools/hip/gfx1151-hipblaslt-100401.txt
 ```
+
 Needs CMake 3.24+, Ninja, git, and a C++ host toolchain (`sudo apt install build-essential cmake ninja-build git`); your user needs `render`/`video` group membership for `/dev/kfd`, the same requirement [ROCm Installation](#rocm-installation) above already covers for llama.cpp. `gfx1151` is "unvalidated" in the build's own output (expect a warning, not an error). The tuning table is version-gated — it's accepted only when its header names the exact architecture and hipBLASLt version installed, and the engine says so at startup. Then run `strata` with the same arguments as on any other card — the model packs, `--serve`, and the settings in the project's `docs/DETAILS.md`.
 
 ### What's On by Default, and What Isn't
@@ -490,17 +585,39 @@ A second tier of switches (`STRATA_PF_FUSED=1`, `STRATA_PF_GEMM=1`, `STRATA_HC_U
 
 With the full fast configuration plus `--spec 4 --mtp --lookup-chain 3 --mtp-q4 all --prefill 16384`, int8 KV cache, every expert resident in unified memory (no SSD streaming needed at this RAM size):
 
-| Model | Context | Prompt tok/s | Output tok/s |
-|---|---|---|---|
-| UD-IQ4_XS | 8K | ~1,290 | ~53-54 |
-| UD-IQ4_XS | 128K | ~1,300-1,320 | ~51-53 |
-| UD-Q4_K_XL | 8K | ~1,100-1,170 | ~50-53 |
-| IQ3_S | 8K | ~1,240-1,280 | ~59-60 |
-| IQ3_XXS | 128K | ~1,250 | ~50-51 |
+| Model      | Context | Prompt tok/s | Output tok/s |
+| ---------- | ------- | ------------ | ------------ |
+| UD-IQ4_XS  | 8K      | ~1,290       | ~53-54       |
+| UD-IQ4_XS  | 128K    | ~1,300-1,320 | ~51-53       |
+| UD-Q4_K_XL | 8K      | ~1,100-1,170 | ~50-53       |
+| IQ3_S      | 8K      | ~1,240-1,280 | ~59-60       |
+| IQ3_XXS    | 128K    | ~1,250       | ~50-51       |
 
 These are the project's own interleaved A/B measurements (median of 3-4 runs per cell), not independently reproduced on this repo's own BosGameM5 — treat them as a strong prior for this hardware class, not a guarantee for this exact box, the same caution [ORCHESTRATION.md's troubleshooting section](./ORCHESTRATION.md#troubleshooting-and-gotchas) already applies to the GS63-specific numbers there. For context, these output rates are roughly **in line with `qwen3-coder-next`'s 42-50 tok/s** already measured on this box (see [ORCHESTRATION.md — Choosing the Model](./ORCHESTRATION.md#choosing-the-model-reading-the-prompt-is-the-bottleneck)) and well above the dense `qwen3.8-27b`'s ~16 tok/s — worth benchmarking directly against both before replacing either in the heavy-reasoning slot.
 
 For more information, see [RUNTIMES.md — Strata Installation](./RUNTIMES.md#strata-installation) and the project's own [`docs/STRIX_HALO.md`](https://github.com/Niko1221/Strata/blob/main/docs/STRIX_HALO.md).
+
+## hipEngine on gfx1151 (Strix Halo)
+
+[hipEngine](https://github.com/shisa-ai/hipEngine) (see [RUNTIMES.md — hipEngine Installation](./RUNTIMES.md#hipengine-installation) for what it is and its AGPLv3 license) is a from-scratch ROCm engine, not a llama.cpp derivative — the author's own framing is closer to a hand-rolled engine than to this document's llama.cpp/vLLM/Strata trio above. Unlike Strata, there's no maintainer-run benchmark suite backing it; the only numbers below come from the author's own public devlog thread, on hardware in the same class as this repo's own box, not independently reproduced here.
+
+**Status on this hardware specifically:** by the author's own admission (May 2026), it shipped with "almost no Strix Halo specific tuning" — most of the engine's tuning went into discrete RDNA3 cards (W7900, RX 7900 XTX, gfx1100) first, with gfx1151 work following afterward on the same devlog thread.
+
+**Measured (Strix Halo, 512 prompt / 128 generated tokens, author-reported, July 2026):**
+
+| Engine           | Prefill tok/s | Decode tok/s |
+| ---------------- | ------------- | ------------ |
+| hipEngine        | 1,140.1       | 66.8         |
+| llama.cpp HIP    | 1,061.3       | 50.9         |
+| llama.cpp Vulkan | 1,067.8       | 62.4         |
+
+hipEngine leads both llama.cpp backends at this short context. That reverses at long context: at 128K tokens, llama.cpp's **Vulkan** backend decodes faster than hipEngine (34.9 vs 30.4 tok/s) — the same ROCm-vs-Vulkan crossover [ROCm vs Vulkan: Which Backend?](#rocm-vs-vulkan-which-backend) already flags for llama.cpp itself. hipEngine's own GGUF-loading path is also markedly slower on prefill (430.8 tok/s) than its native model format, so the numbers above assume that native format, not a GGUF you already have on disk.
+
+A later devlog post (September 2026, hardware unspecified) shows hipEngine's continuous-batching path pulling ahead of llama.cpp Vulkan under concurrency on Qwen3.8-27B (50.6 vs 35.4 tok/s at 8 concurrent requests) — the one capability neither llama.cpp nor Strata offers on this hardware today, and the main reason to track this project rather than the raw single-stream numbers above.
+
+**Take it as:** worth watching, not worth switching to yet. It's a single maintainer's spare-time project by the author's own description, model coverage is still narrow (Qwen 3.x family, Gemma 4 26B-A4B, plus speech/OCR models), and there's no independent verification of any number above. If concurrent multi-agent serving on this box ever becomes the bottleneck llama.cpp's single-session design can't solve, this is the project to re-check first — ahead of standing up [vLLM's newer-and-less-stable gfx1151 path](#vllm-on-rocm-for-concurrentthroughput-workloads), which hipEngine's own benchmarks suggest it may eventually beat on this specific hardware.
+
+For more information, see [RUNTIMES.md — hipEngine Installation](./RUNTIMES.md#hipengine-installation) and the project's own [devlog thread](https://community.frame.work/t/hipengine-fast-native-qwen-3-6-inference-for-rdna3-including-strix-halo/82803).
 
 ## Using the NPU (XDNA2)
 
@@ -529,10 +646,13 @@ sudo apt install ./<flm_package.deb>
 ```
 
 Validate the driver and firmware:
+
 ```bash
 flm validate
 ```
+
 A working setup reports the device (`/dev/accel/accel0`) and firmware version directly. Then confirm Lemonade itself sees the NPU:
+
 ```bash
 lemonade backends
 ```
@@ -547,7 +667,7 @@ The one concrete capability worth calling out: FastFlowLM supports a **multi-ins
 
 Community projects exist below Lemonade/FastFlowLM's level of polish, in case you want to go further:
 
-- A **llama.cpp fork with an XDNA2 NPU backend** offloads matrix-multiply operations to the NPU via XRT kernel dispatch, falling back to CPU for everything else — a genuinely different, non-mainline fork (same category of risk this document already flags for the [community ROCmFP4 ggml fork](#models-built-or-tuned-specifically-for-this-hardware): giving up the officially-maintained llama.cpp build, smaller community, no guarantee of staying current).
+- A **llama.cpp fork with an XDNA2 NPU backend** offloads matrix-multiply operations to the NPU via XRT kernel dispatch, falling back to CPU for everything else — a genuinely different, non-mainline fork (same category of risk this document already flags for [ROCmFPX](#models-built-or-tuned-specifically-for-this-hardware): giving up the officially-maintained llama.cpp build, smaller community, no guarantee of staying current).
 - A **from-scratch Rust inference engine using hand-written AIE kernels** (via the open MLIR-AIE/IRON stack) runs transformer and conv models on the NPU directly — the most "close to the metal" option, and correspondingly the least turnkey.
 
 Both are worth knowing exist; neither is where to start if your goal is "get something working today" — that's Lemonade/FastFlowLM above.
@@ -562,15 +682,21 @@ Both are worth knowing exist; neither is where to start if your goal is "get som
 - **A newer ROCm point release "breaks" gfx1151.** Pin the version in [ROCm Installation](#rocm-installation) above; don't blanket-upgrade ROCm packages without checking gfx1151 support for the specific new version first.
 - **Quantized V-cache (`--cache-type-v q8_0`) refuses to start.** It requires `--flash-attn on` — add it.
 - **Considering a video-gen model (e.g. LTX-2.5) on this box.** Memory-wise it fits comfortably: LTX-2.5 is a 22B-parameter DiT plus a Gemma-4 12B text encoder, ~35GB at 8-bit, well inside 128GB with room to spare — unlike the Mac Mini, where it doesn't fit at all (see [MAC-MINI-M4.md's Troubleshooting](./MAC-MINI-M4.md#troubleshooting-and-gotchas)). What's genuinely unverified is **ROCm/gfx1151 maturity for this specific architecture** — this document's ROCm notes are all LLM-serving experience (llama.cpp, vLLM); a video DiT runs through ComfyUI/diffusers instead and exercises different kernels (3D convolutions, long-sequence attention over video latents) that may or may not be solid on gfx1151 yet. Treat this as an open question to check (ComfyUI + ROCm compatibility for LTX-2.5 specifically), not a confirmed-working setup, before investing time in it.
+- **Tempted by [tandem.cpp](./RUNTIMES.md#tandemcpp-installation)'s VRAM-expert-cache trick for a huge MoE model?** Not ready for this box: its AMD path is HIP-only, tuned and tested on a discrete gfx1100 card (RX 7900 XTX), with no mention anywhere of gfx1151 or integrated/unified memory. [Colibri](./RUNTIMES.md#colibri-installation) (category 4 above) solves the same problem and already has a confirmed Vulkan path here.
+- **Tempted by `ik_llama.cpp`'s reputation for MoE CPU/GPU offload?** Don't bother looking — its own README explicitly refuses ROCm, Vulkan, Metal, and pre-Turing Nvidia issues; only CPU and CUDA (Turing+) are supported. Nothing here runs on this box. [ROCmFPX](#models-built-or-tuned-specifically-for-this-hardware) and [Colibri](./RUNTIMES.md#colibri-installation) are the actual AMD equivalents for that use case.
 
 ## Sources
 
 - [lemonade-server.ai — Running LLMs on Linux with FastFlowLM](https://lemonade-server.ai/flm_npu_linux.html) — the Linux NPU install steps, kernel/firmware requirements, and the IOMMU requirement.
-- [Hugging Face — `perplexity-ai` organization](https://huggingface.co/perplexity-ai), the model cards of [`pplx-embed-v2-late-9b`](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b), [`pplx-decider-v1.1-27b`](https://huggingface.co/perplexity-ai/pplx-decider-v1.1-27b) and [`pplx-computer-qwen-3-8-27b-dflash2-gguf-20260826`](https://huggingface.co/perplexity-ai/pplx-computer-qwen-3-8-27b-dflash2-gguf-20260826), and Perplexity's blog post [*Multimodal embeddings beyond a single vector*](https://www.perplexity.ai/hub/blog/multimodal-embeddings-beyond-a-single-vector) — the [Perplexity's Open Models](#perplexitys-open-models) section (checked 2026-10-15).
+- [Hugging Face — `perplexity-ai` organization](https://huggingface.co/perplexity-ai), the model cards of [`pplx-embed-v2-late-9b`](https://huggingface.co/perplexity-ai/pplx-embed-v2-late-9b), [`pplx-decider-v1.1-27b`](https://huggingface.co/perplexity-ai/pplx-decider-v1.1-27b) and [`pplx-computer-qwen-3-8-27b-dflash2-gguf-20260826`](https://huggingface.co/perplexity-ai/pplx-computer-qwen-3-8-27b-dflash2-gguf-20260826), and Perplexity's blog post [_Multimodal embeddings beyond a single vector_](https://www.perplexity.ai/hub/blog/multimodal-embeddings-beyond-a-single-vector) — the [Perplexity's Open Models](#perplexitys-open-models) section (checked 2026-10-15).
 - [Phoronix — Lemonade 10.0.1 Improves Setup Process for AMD Ryzen AI NPUs on Linux](https://www.phoronix.com/news/Lemonade-10.0.1) and [DeepWiki — lemonade-sdk NPU Support](https://deepwiki.com/lemonade-sdk/lemonade/7.4-npu-support) — Lemonade 10.0's March 2026 Linux NPU milestone and FastFlowLM's multi-instance (LLM + transcription + embeddings) mode.
 - Linux kernel mailing list patches for `accel/amdxdna` carveout memory support — the IOMMU-off-disables-the-NPU behavior and the `iommu=pt` workaround.
 - [BrandedTamarasu-glitch/OllamaAMDNPU](https://github.com/BrandedTamarasu-glitch/OllamaAMDNPU) and [atassis/xdna-engine](https://github.com/atassis/xdna-engine) — the community llama.cpp-fork and from-scratch Rust/MLIR-AIE alternatives mentioned as rougher options.
 - [RepoCad — quantization deep-dive (YouTube)](https://www.youtube.com/watch?v=vW0KY_8z4q0&list=PLIVW7clnv28ov8Dg_4JKH0oXNRM5jwGI1&index=16) — the numeric-representation/algorithm/container/kernel framework and the KV-cache math in this document are drawn from and cross-checked against this video.
+- [charlie12345/ROCmFPX](https://github.com/charlie12345/ROCmFPX) — the named project behind the ROCmFP4 llama.cpp fork in [Models Built or Tuned Specifically for This Hardware](#models-built-or-tuned-specifically-for-this-hardware), confirming gfx1151 as its primary tested target.
+- [kingjones30/superroc](https://github.com/kingjones30/superroc) and [kingjones30/strix-halo-quant-lab](https://github.com/kingjones30/strix-halo-quant-lab) — the Super Roc engine and its companion model/benchmark repo, both self-reported and unverified independently.
+- [shisa-ai/hipEngine devlog thread](https://community.frame.work/t/hipengine-fast-native-qwen-3-6-inference-for-rdna3-including-strix-halo/82803) — the author's own benchmark numbers used in [hipEngine on gfx1151 (Strix Halo)](#hipengine-on-gfx1151-strix-halo), not independently reproduced here.
+- [ewhacc/tandem.cpp](https://github.com/ewhacc/tandem.cpp) and [ikawrakow/ik_llama.cpp](https://github.com/ikawrakow/ik_llama.cpp) — the two MoE-offload forks ruled out for this hardware in [Troubleshooting and Gotchas](#troubleshooting-and-gotchas) (AMD support untested past a discrete gfx1100 card, and no ROCm support at all, respectively).
 - [JustVugg/colibri](https://github.com/JustVugg/colibri) — the disk-streaming MoE inference engine, model requirements table, and GPU backend support.
 - [ggml-org/llama.cpp discussion #20856 — Known-Good Strix Halo ROCm + llama.cpp Stack](https://github.com/ggml-org/llama.cpp/discussions/20856) — `GGML_HIP_NO_VMM`, `GGML_HIP_MMQ_MFMA`, and the `-dio` runtime flag.
 - [amd/Qwen3.8-27B-Quark-AWQ-MXFP4](https://huggingface.co/amd/Qwen3.8-27B-Quark-AWQ-MXFP4) and other `amd/` org models on Hugging Face — AMD's own Quark-quantized MXFP4 checkpoints.
