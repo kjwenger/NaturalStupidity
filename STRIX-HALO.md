@@ -23,6 +23,7 @@
     - [Everything Else Recommended for LM Studio, by Purpose](#everything-else-recommended-for-lm-studio-by-purpose)
     - [Working Out Memory at Full Context Yourself](#working-out-memory-at-full-context-yourself)
   - [Models Built or Tuned Specifically for This Hardware](#models-built-or-tuned-specifically-for-this-hardware)
+    - [Worked Example: A 763B-Class Model via Colibri (DeepSeek-V4.1-Flash-1214-Uncensored)](#worked-example-a-763b-class-model-via-colibri-deepseek-v41-flash-1214-uncensored)
   - [Perplexity's Open Models](#perplexitys-open-models)
   - [Fine-Tuning with Unsloth](#fine-tuning-with-unsloth)
   - [Combining with a Second Machine (e.g. a Mac Mini)](#combining-with-a-second-machine-eg-a-mac-mini)
@@ -370,6 +371,44 @@ A smaller, separate project worth knowing about rather than relying on: [**Super
 **4. A different axis entirely: [Colibri](./RUNTIMES.md#colibri-installation)**, not a Strix-Halo-tuned quant but a runtime that changes what "fits" even means here. Rather than choosing a smaller quant of a model that fits in 128GB, Colibri streams a Mixture-of-Experts model's inactive parameters from disk on demand, so models with total sizes far beyond 128GB (GLM-5.2/5.3 at 744B, Kimi K3 at 2.8T) run with as little as 16-25GB of RAM. On this box, 128GB of unified memory clears every model Colibri currently supports with room to spare — the actual constraint becomes NVMe disk space (GLM-5.2 alone is ~372GB on disk) and disk throughput, not RAM. AMD GPU acceleration is via Vulkan, same as category 3 above but without the fork/cache trade-offs — it's a separate engine, not a llama.cpp variant.
 
 Treat categories 1, 2, and 4 as low-risk to try alongside your existing setup. Category 3 is a genuinely different (forked, cache-less) stack from everything else in this document — worth trying if raw decode speed on short, one-shot generations matters more to you than agentic multi-turn efficiency, but go in knowing the trade-off rather than discovering it mid-session.
+
+### Worked Example: A 763B-Class Model via Colibri (DeepSeek-V4.1-Flash-1214-Uncensored)
+
+A concrete case for category 4 above: [`OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`](https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored), a third-party abliterated finetune of DeepSeek's own `DeepSeek-V4.1-Flash-1214`. Worth walking through because it shows exactly which engine on this box can even attempt a model this size, and where the real blocker ends up being — not compute, but a missing file format.
+
+**What makes this model a fit for Colibri and nothing else here:** a 552B MoE backbone plus ~196B of "Engram" hash-table memory (763B total footprint), but only **8B active at prefill / 16B active at decode** — 384 routed experts + 1 shared expert, 6 routed activated per token ([Raschka's architecture gallery](https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-1-flash-1214/); [NVIDIA model card](https://build.nvidia.com/deepseek-ai/deepseek-v4.1-flash/modelcard)). That's the same "huge total, tiny active slice" shape as `GLM-5.2/5.3` and `DeepSeek V4 Flash (284B)` already in the table above — exactly what Colibri's disk-streaming design targets, and exactly what rules out every other engine in this document: vLLM supports the `deepseek_v41` architecture upstream since ~v0.30.0, but it still needs the full backbone resident — over 550GB at FP8 alone, nowhere near 128GB of unified memory — and a plain llama.cpp GGUF load has the identical problem.
+
+**The actual blocker: this specific repo ships no GGUF.** The uploader's files are safetensors only (BF16/F32/F8_E4M3/I8, 510GB across 48 shards) — nothing to point `llama-server` or Colibri's direct-read path at yet. Colibri added DeepSeek V4.1 Flash support in v1.11.0 and, as of v2.1.0, reads "published DeepSeek V4.1 Flash GGUFs with their DSpark [MTP] head" directly, no `coli convert` step needed — but that path assumes a GGUF exists. This information comes from third-party release-note aggregators (`ai-tldr.dev`, `newreleases.io`), not Colibri's own GitHub release page, so confirm the exact flag/behavior against your installed Colibri version before relying on it.
+
+Steps to actually try this, in order:
+
+```bash
+# 1. The base repo has no GGUF — check its model tree for one of the
+#    (as of writing) 7 separate "Quantizations" repos instead, e.g.:
+#    https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+#    -> "Quantizations" panel on the model page. Look for a repo whose
+#    README names GGUF + a DSpark/MTP head, not a plain safetensors mirror.
+
+# 2. Once you have a candidate GGUF repo, pull only what you need with
+#    the hf CLI (see PREREQUISITES.md -- Hugging Face Hub CLI) rather than
+#    git-cloning 100s of GB of shards blind:
+hf download <quant-org>/<quant-repo> --include "*IQ4*" --local-dir /nvme/ds41-flash-uncensored
+
+# 3. Point Colibri straight at the downloaded GGUF -- no conversion, per
+#    the v2.1.0 behavior described above:
+COLI_MODEL=/nvme/ds41-flash-uncensored ./coli doctor   # readiness check first
+COLI_MODEL=/nvme/ds41-flash-uncensored ./coli chat
+
+# 4. If the only thing you find is safetensors (no GGUF at all), the
+#    generic conversion path exists but is UNCONFIRMED for this
+#    architecture -- Colibri's documented deepseek_v41 support is the
+#    GGUF-read path above, not `coli convert` against this model family:
+./coli convert --model /nvme/ds41-flash-uncensored-safetensors
+```
+
+**Sizing it before you download 300GB+:** Colibri's own table above lists the smaller `DeepSeek V4 Flash (284B)` at ~167GB disk / 16GB RAM minimum. This checkpoint's backbone is roughly double that (552B vs the 284B figure), so budget disk space accordingly — plausibly 300-400GB even at an aggressive quant — and don't assume the 167GB/16GB row applies unchanged. Nothing in this section has been run on this repo's own BosGameM5 box; treat it as a reasoned path to try, verified with `coli doctor` on your own hardware before the download, not a confirmed result.
+
+For the generic Colibri install/CLI/API, see [RUNTIMES.md — Colibri Installation](./RUNTIMES.md#colibri-installation).
 
 ## Perplexity's Open Models
 
