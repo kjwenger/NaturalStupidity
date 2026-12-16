@@ -35,6 +35,7 @@
     - [What's On by Default, and What Isn't](#whats-on-by-default-and-what-isnt)
     - [Measured (Ryzen AI Max+ 395, 128GB, gfx1151)](#measured-ryzen-ai-max-395-128gb-gfx1151)
   - [hipEngine on gfx1151 (Strix Halo)](#hipengine-on-gfx1151-strix-halo)
+  - [Magnitude on gfx1151 (Strix Halo)](#magnitude-on-gfx1151-strix-halo)
   - [Using the NPU (XDNA2)](#using-the-npu-xdna2)
     - [Requirements](#requirements)
     - [Installing FastFlowLM via Lemonade](#installing-fastflowlm-via-lemonade)
@@ -618,6 +619,25 @@ A later devlog post (September 2026, hardware unspecified) shows hipEngine's con
 **Take it as:** worth watching, not worth switching to yet. It's a single maintainer's spare-time project by the author's own description, model coverage is still narrow (Qwen 3.x family, Gemma 4 26B-A4B, plus speech/OCR models), and there's no independent verification of any number above. If concurrent multi-agent serving on this box ever becomes the bottleneck llama.cpp's single-session design can't solve, this is the project to re-check first — ahead of standing up [vLLM's newer-and-less-stable gfx1151 path](#vllm-on-rocm-for-concurrentthroughput-workloads), which hipEngine's own benchmarks suggest it may eventually beat on this specific hardware.
 
 For more information, see [RUNTIMES.md — hipEngine Installation](./RUNTIMES.md#hipengine-installation) and the project's own [devlog thread](https://community.frame.work/t/hipengine-fast-native-qwen-3-6-inference-for-rdna3-including-strix-halo/82803).
+
+## Magnitude on gfx1151 (Strix Halo)
+
+[Magnitude](https://magnitude.dev/) (see [RUNTIMES.md — Magnitude Installation](./RUNTIMES.md#magnitude-installation) for what it is, the generic install path, and the OpenAI-/Anthropic-compatible API it exposes) is the odd one out in this section: unlike Strata and hipEngine above, there is **no gfx1151-specific build path or vendor benchmark to report here at all.** It's a Rust wrapper around llama.cpp that auto-detects your hardware and picks a model for you, rather than something you compile yourself — which is exactly why its behavior on this chip is harder to pin down than the other two.
+
+**This is unconfirmed, not just undocumented.** RUNTIMES.md already flags this under [What's Unconfirmed](./RUNTIMES.md#whats-unconfirmed): Magnitude's own technical docs name "Metal or CUDA" as the detected acceleration backends, with no explicit mention of ROCm/gfx1151 at all. Since it builds on llama.cpp, it's plausible Magnitude falls back to llama.cpp's Vulkan path on this hardware — the same backend [ROCm vs Vulkan: Which Backend?](#rocm-vs-vulkan-which-backend) above already covers as a legitimate choice on Strix Halo — but nothing in the published docs confirms that, and it could just as easily mean CPU-only on AMD.
+
+**What to actually do on this box:** install it per [RUNTIMES.md — Magnitude Installation](./RUNTIMES.md#magnitude-installation), then check, before trusting any model it hands you:
+
+```bash
+magnitude models status          # does it report GPU offload, or CPU?
+magnitude catalog list           # does the catalog have anything compatible with gfx1151/128GB at all?
+```
+
+The GS63 finding already documented in RUNTIMES.md ([Confirmed on Real Hardware](./RUNTIMES.md#confirmed-on-real-hardware-discovery-doesnt-adopt-arbitrary-local-ggufs)) is a reason for extra caution here, not just on that box: Magnitude's catalog came back with **zero compatible models** on hardware below its targeted floor, and it did not adopt correctly-bridged GGUFs already sitting in the Hugging Face cache. Strix Halo's 128GB should clear whatever floor the catalog targets, but that's an assumption — confirm it with the two commands above on this hardware before relying on Magnitude as this box's server, rather than the hand-built [llama.cpp](#building-llamacpp-for-gfx1151)/[vLLM](#vllm-on-rocm-for-concurrentthroughput-workloads)/[Strata](#strata-on-gfx1151-strix-halo) setups already measured on it.
+
+If `magnitude models status` does confirm GPU offload here, the main reason to prefer it over the hand-rolled setups above is the zero-config harness wiring — [Connecting to Harnesses (Magnitude)](./RUNTIMES.md#connecting-to-harnesses-magnitude) and the native Anthropic-compatible route mean [Claude CLI](./CLI.md#claude-cli) can point at it with no [LiteLLM proxy](./PROVIDERS.md#litellm) in front, at the cost of the control and measured performance this document's own llama.cpp/vLLM/Strata paths already give you on this exact chip.
+
+For more information, see [RUNTIMES.md — Magnitude Installation](./RUNTIMES.md#magnitude-installation) and [magnitude.dev](https://magnitude.dev/).
 
 ## Using the NPU (XDNA2)
 
