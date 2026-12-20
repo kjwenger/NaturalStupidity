@@ -51,6 +51,10 @@
     - [pip (vLLM)](#pip-vllm)
     - [Docker (vLLM)](#docker-vllm)
     - [Running Models / OpenAI-Compatible API (vLLM)](#running-models--openai-compatible-api-vllm)
+  - [LiteRT Installation](#litert-installation)
+    - [Installing LiteRT](#installing-litert)
+    - [Importing and Running a Model](#importing-and-running-a-model)
+    - [OpenAI-Compatible API (LiteRT)](#openai-compatible-api-litert)
   - [hipEngine Installation](#hipengine-installation)
   - [tandem.cpp Installation](#tandemcpp-installation)
   - [Colibri Installation](#colibri-installation)
@@ -925,6 +929,79 @@ For tool-calling / agentic use (Hermes Agent and similar harnesses), enable auto
 ```
 
 For more information, visit the [vLLM GitHub repository](https://github.com/vllm-project/vllm) and [documentation](https://docs.vllm.ai/).
+
+## LiteRT Installation
+
+[LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (Apache 2.0) is Google's own on-device LLM inference framework, built on **LiteRT** (the rebranded, now cross-framework successor to TensorFlow Lite) rather than on llama.cpp. It targets the same "run a model locally" niche as the rest of this document but is Google-first throughout: its own model format (`.litertlm`), its own CLI, and first-class support for Google's Gemma family (plus Llama, Phi-4, and Qwen) rather than the GGUF ecosystem everything else here uses.
+
+**Platforms:** Android, iOS, Linux, macOS, Windows (including Windows ARM64), Web, and IoT (e.g. Raspberry Pi), with CPU, GPU, and NPU backends. Google's own material describes GPU acceleration in terms of Metal, NVIDIA TensorRT-RTX, and WebGPU; **AMD/ROCm is not documented either way.** If you're on this repo's own Strix Halo box, treat LiteRT-LM the way [FreeToken](#freetoken-installation) and [tandem.cpp](#tandemcpp-installation) above are treated — worth watching, not yet confirmed to run there.
+
+### Installing LiteRT
+
+Quick try, no separate Python environment needed (via [uv](https://astral.sh/uv)):
+
+```bash
+uv tool install litert-lm
+```
+
+Requires Python >= 3.11. Building from source instead needs Bazel (via [Bazelisk](https://github.com/bazelbuild/bazelisk), pinned by the repo's own `.bazelversion`) — see the project's own [Build and Run Guide](https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/getting-started/build-and-run.md).
+
+### Importing and Running a Model
+
+Models come from Hugging Face in LiteRT-LM's own `.litertlm` format, not GGUF — mostly published under the `litert-community` and `google` orgs:
+
+```bash
+# One-shot: pulls the model on first use and generates a single response
+litert-lm run \
+  --from-huggingface-repo=google/gemma-3n-E2B-it-litert-lm \
+  gemma-3n-E2B-it-int4 \
+  --prompt="What is the capital of France?"
+
+# GPU backend plus speculative decoding
+litert-lm run \
+  --from-huggingface-repo=litert-community/gemma-4-E4B-it-litert-lm \
+  gemma-4-E4B-it.litertlm \
+  --backend=gpu \
+  --speculative-decoding=on \
+  --prompt="What is the capital of France?"
+```
+
+To serve a model instead of running it once, import it into the local registry first, giving it a short name:
+
+```bash
+litert-lm import \
+  --from-huggingface-repo=litert-community/gemma-4-12B-it-litert-lm \
+  gemma-4-12B-it.litertlm \
+  gemma4-12b
+```
+
+### OpenAI-Compatible API (LiteRT)
+
+```bash
+litert-lm serve --host 127.0.0.1 --port 8080   # defaults: 0.0.0.0:9379
+```
+
+The server exposes `GET /v1/models`, `POST /v1/chat/completions` (streaming supported), and `POST /v1/embeddings`, and dynamically serves any model already imported into the local registry:
+
+```bash
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gemma4-12b",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+```
+
+To use with AI CLI tools:
+
+```bash
+export OPENAI_API_BASE=http://127.0.0.1:8080/v1
+export OPENAI_API_KEY=litert   # not documented as required; Google's own examples send no Authorization header
+```
+
+**No Anthropic-compatible endpoint is documented** — unlike [Colibri](#colibri-installation), [Strata](#strata-installation), and [Magnitude](#magnitude-installation) above, pointing [Claude CLI](./CLI.md#claude-cli) at LiteRT-LM would need a [LiteLLM translation proxy](./PROVIDERS.md#litellm) in front of it.
+
+For more information, visit the [LiteRT-LM GitHub repository](https://github.com/google-ai-edge/LiteRT-LM) and the [LiteRT-LM documentation](https://developers.google.com/edge/litert-lm/overview).
 
 ## hipEngine Installation
 
