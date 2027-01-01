@@ -10,6 +10,10 @@
     - [Linux with AppImage](#linux-with-appimage)
     - [Windows](#windows)
     - [Recommended Models for LM Studio](#recommended-models-for-lm-studio)
+    - [Per-Model Claude Code Settings Files for LM Studio](#per-model-claude-code-settings-files-for-lm-studio)
+    - [LM Studio's Persistent Per-Model Config File (Load-Time Overrides)](#lm-studios-persistent-per-model-config-file-load-time-overrides)
+    - [Diagnosing and Patching a Broken Chat Template (Mistral-Small-4-119B-2603 Case Study)](#diagnosing-and-patching-a-broken-chat-template-mistral-small-4-119b-2603-case-study)
+    - [LM Studio's ROCm Backend (Linux, gfx1151)](#lm-studios-rocm-backend-linux-gfx1151)
     - [Recommended Models from Gemini (as of 20206-02-10)](#recommended-models-from-gemini-as-of-20206-02-10)
     - [Recommended Models from Claude](#recommended-models-from-claude)
   - [Ollama Installation](#ollama-installation)
@@ -177,6 +181,113 @@ The following models are recommended for use with LM Studio and the AI CLI tools
 - Multipart GGUF files (GPT-OSS 120B, Llama 4 Scout, Mistral Large) are automatically loaded together by LM Studio.
 - The **Qwen3 Coder 30B A3B** is a mixture-of-experts model with only 3B parameters active per inference, making it efficient despite its 30B total size.
 - For which of these to load for which purpose (agentic coding, heavy reasoning, general chat, vision, embeddings) and the speed/memory you can expect at a 96GB GPU budget on a Strix Halo / Radeon 8060S box, see [STRIX-HALO.md — Which Model for Which Purpose, at a 96GB GPU Budget](./STRIX-HALO.md#which-model-for-which-purpose-at-a-96gb-gpu-budget).
+
+### Per-Model Claude Code Settings Files for LM Studio
+
+Beyond the single shared `~/.claude/lmstudio-settings.json` / `"default-model"` approach in [CLI.md — Using Claude with Local LLMs via LM Studio](./CLI.md#using-claude-with-local-llms-via-lm-studio), this repo's actual day-to-day convention is **one settings file per model**: `~/.claude/settings.<model-id>.json`, e.g. `settings.qwen3-coder-next.json`, `settings.qwen3.6-35b-a3b-mtp.json`, `settings.agnes-3.1-flash.json`, `settings.mistral-small-4-119b-2603.json`. Each sets, at minimum:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:1234",
+    "ANTHROPIC_AUTH_TOKEN": "lmstudio",
+    "ANTHROPIC_MODEL": "<model-id>",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "<model-id>",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "<model-id>",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "<model-id>",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "<model-id>",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+  },
+  "model": "<model-id>",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark",
+  "agentPushNotifEnabled": false
+}
+```
+
+Launch with `claude --settings ~/.claude/settings.<model-id>.json`. The advantage over `"default-model"`: pinning one terminal session to one specific model regardless of what else is loaded or unloaded in LM Studio meanwhile — useful once several models are in rotation (see [ORCHESTRATION.md](./ORCHESTRATION.md)).
+
+### LM Studio's Persistent Per-Model Config File (Load-Time Overrides)
+
+Each downloaded model has a persistent JSON config at:
+
+```text
+~/.lmstudio/.internal/user-concrete-model-default-config/<publisher>/<repo>/<file>.gguf.json
+```
+
+It has two top-level field groups, and **which one you edit matters**:
+
+- **`operation.fields`** (`llm.prediction.*`) — chat/LM-Studio-UI-only settings. These affect LM Studio's own chat window but are **not** passed to the actual `llama-server` process LM Studio launches — including for API/harness requests (Claude Code, curl, etc).
+- **`load.fields`** (`llm.load.*`) — model-**load**-time settings. These get baked directly into the `llama-server` command line LM Studio launches, and apply to every request through that server regardless of client.
+
+Keys confirmed by reverse-engineering LM Studio's own webpack bundle (`resources/app/.webpack/main/index.js`, grep for `llmLoadPromptTemplateSchema` and the dotted key names) and cross-checked against `ps aux` / the `/props` endpoint after a reload:
+
+| Key                                        | Effect                                                                                                                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `llm.load.promptTemplate`                  | Custom Jinja chat template, shape `{"type":"jinja","jinjaPromptTemplate":{"template":"..."}}` — becomes the `--chat-template-file` argument                             |
+| `llm.load.llama.acceleration.offloadRatio` | `1` = full GPU offload (`--n-gpu-layers 999999`); a fraction gives a partial `--n-gpu-layers N`                                                                         |
+| `llm.load.contextLength`                   | Explicit `--ctx-size`; **remove the key entirely** (don't set it to a "default"-looking number) to let LM Studio auto-compute its own default from the model's metadata |
+
+**A running server does not pick up a config-file edit live.** After editing this file, reload the model so the new flags actually take effect:
+
+```bash
+~/.lmstudio/bin/lms unload <model-id>
+~/.lmstudio/bin/lms load <model-id> -y
+```
+
+(`lms` isn't on `$PATH` by default.) Confirm a reload actually applied with `ps aux | grep llama-server` (check the launched flags) or the `/props` HTTP endpoint (check `chat_format` and the live template text).
+
+### Diagnosing and Patching a Broken Chat Template (Mistral-Small-4-119B-2603 Case Study)
+
+`lmstudio-community/Mistral-Small-4-119B-2603-GGUF` (MoE, confirmed via GGUF metadata — `expert_count`/`expert_used_count` present) is a worthwhile local model — including as a French-language-learning pick, see [STRIX-HALO.md](./STRIX-HALO.md#which-model-for-which-purpose-at-a-96gb-gpu-budget) — but its native chat template needed two real fixes to work through Claude Code (or any OpenAI/Anthropic-translating harness), documented here because both bugs were silent rather than loud.
+
+**Bug 1 — system-role crash.** The model's stock template only special-cases a system message at `messages[0]`; any system message elsewhere in the array hits an explicit `raise_exception('Only user, assistant and tool roles are supported, got system.')`. Claude Code's own Anthropic→template translation doesn't guarantee position 0, so every request failed with a 500. **Fix:** patch the template to merge _all_ system-role messages, wherever they appear, into one leading `[SYSTEM_PROMPT]...[/SYSTEM_PROMPT]` block instead of special-casing only index 0. Apply the patch to `llm.load.promptTemplate` (see the config-file section above) — not `llm.prediction.promptTemplate`, which looks like the right place in LM Studio's own UI but silently doesn't reach the API-facing server at all.
+
+**Bug 2 — classic Jinja for-loop scoping (the dangerous one, because it didn't crash).** The first version of the Bug-1 patch built its filtered message list like this:
+
+```jinja
+{%- set loop_messages = [] -%}
+{%- for message in messages -%}
+  {%- if message['role'] != 'system' -%}
+    {%- set loop_messages = loop_messages + [message] -%}
+  {%- endif -%}
+{%- endfor -%}
+```
+
+This is valid Jinja, runs without error, and is wrong: a plain `{%- set %}` inside a `{%- for %}` loop does **not** persist across iterations in Jinja2 — each iteration gets its own scope, so `loop_messages` silently reverts to `[]` the moment the loop ends. Every single user/assistant message was being dropped from every rendered prompt. The model still generated fluent, confident, completely unrelated answers from the boilerplate prefix alone — there was no error, no warning, nothing to flag it as broken short of noticing the answers didn't match the questions.
+
+**Fix:** use a `namespace()` object, which _does_ survive loop iterations:
+
+```jinja
+{%- set msgns = namespace(loop_messages=[]) -%}
+{%- for message in messages -%}
+  {%- if message['role'] != 'system' -%}
+    {%- set msgns.loop_messages = msgns.loop_messages + [message] -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- set loop_messages = msgns.loop_messages -%}
+```
+
+**How this was actually diagnosed** — worth reusing on any future "model gives confidently wrong/unrelated answers" report, rather than jumping to a cache/network theory:
+
+1. Use the `/tokenize` endpoint to get a ground-truth token count for the real question, independent of the chat template.
+2. Send the real request to `/v1/chat/completions` with `"cache_prompt": false` in the body — a **per-request** override, not a server setting (prompt caching otherwise stays on by default). Compare `usage.prompt_tokens` against the `/tokenize` count.
+3. The decisive test: vary the message content across several unrelated requests (different language, different length, different special characters) and compare `prompt_tokens` each time. **If it stays exactly constant regardless of content, the template isn't rendering your content at all** — look at the template, not the model, the cache, or the network.
+
+**A third, unresolved limitation**, found while chasing this: llama.cpp only builds a native tool-call-parsing grammar (a `chat_format` other than `"Content-only"` in the `/props` endpoint) for its own **built-in named templates** (`--chat-template NAME`, e.g. `mistral-v7`). A custom `--chat-template-file` — which any hand-patched template like the one above requires — never gets one, in this llama.cpp build. The practical effect: tool-call attempts (e.g. a `Read` call) come back as literal text (`Read[ARGS]{...}`) instead of a structured call Claude Code can execute. Swapping in the built-in `mistral-v7` template was tested as a possible fix and made things worse — it's tuned for a different tokenizer/special-token set, produced `prompt_tokens: 5` for a real question, hallucinated unrelated product-documentation text, and **still** reported `chat_format: "Content-only"`. There is currently no known fix short of LM Studio/llama.cpp adding a grammar parser for custom templates; treat this model as usable for plain conversation, not as a reliable tool-using agent backend.
+
+### LM Studio's ROCm Backend (Linux, gfx1151)
+
+Separately from [building llama.cpp yourself for ROCm/gfx1151](./STRIX-HALO.md#building-llamacpp-for-gfx1151), LM Studio ships its own bundled backend manager with a ROCm option:
+
+```bash
+~/.lmstudio/bin/lms runtime ls                                          # installed backends
+~/.lmstudio/bin/lms runtime get -l                                      # available, not-yet-installed backends
+~/.lmstudio/bin/lms runtime get llama.cpp-linux-x86_64-amd-rocm-avx2    # install it
+~/.lmstudio/bin/lms runtime select                                     # pick the default backend
+```
+
+On BosGameM5 (gfx1151), `llama.cpp-linux-x86_64-amd-rocm-avx2` shows up as a **compatible** backend (not hidden behind `--allow-incompatible`) but isn't installed by default — only AVX2-CPU, NVIDIA-CUDA (unused on this box), and Vulkan are. See [STRIX-HALO.md — ROCm vs Vulkan: Which Backend?](./STRIX-HALO.md#rocm-vs-vulkan-which-backend) for the performance trade-offs, which apply the same way whether llama.cpp is hand-built or LM Studio manages the backend for you.
 
 ### Recommended Models from Gemini (as of 20206-02-10)
 
