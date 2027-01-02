@@ -4,6 +4,7 @@
 
 - [Strix Halo + ROCm: 128GB Unified Memory LLM Setup](#strix-halo--rocm-128gb-unified-memory-llm-setup)
   - [The Unified Memory Model (Read This First)](#the-unified-memory-model-read-this-first)
+    - [Prefill Is the Part You'll Actually Feel](#prefill-is-the-part-youll-actually-feel)
   - [BIOS Configuration](#bios-configuration)
   - [Kernel / GRUB Configuration](#kernel--grub-configuration)
     - [Sizing the GTT Aperture for 128GB](#sizing-the-gtt-aperture-for-128gb)
@@ -19,6 +20,7 @@
     - [Dynamic GGUF: the Right Default Here](#dynamic-gguf-the-right-default-here)
   - [A New Architecture to Watch: NVIDIA Dory 2.0 (Not Yet Usable)](#a-new-architecture-to-watch-nvidia-dory-20-not-yet-usable)
   - [Recommended Models for a 128GB Strix Halo](#recommended-models-for-a-128gb-strix-halo)
+    - [A Note on Pricing (Checked 2027-01-02)](#a-note-on-pricing-checked-2027-01-02)
   - [Which Model for Which Purpose, at a 96GB GPU Budget](#which-model-for-which-purpose-at-a-96gb-gpu-budget)
     - [Measured on This Box](#measured-on-this-box)
     - [Everything Else Recommended for LM Studio, by Purpose](#everything-else-recommended-for-lm-studio-by-purpose)
@@ -28,6 +30,7 @@
   - [Perplexity's Open Models](#perplexitys-open-models)
   - [Fine-Tuning with Unsloth](#fine-tuning-with-unsloth)
   - [Combining with a Second Machine (e.g. a Mac Mini)](#combining-with-a-second-machine-eg-a-mac-mini)
+    - [How Many Agents Fit on This Box Alone First](#how-many-agents-fit-on-this-box-alone-first)
     - [Option 1: More Agents, No Extra Tooling (Recommended Starting Point)](#option-1-more-agents-no-extra-tooling-recommended-starting-point)
     - [Option 2: Asymmetric Task Routing (Small Model on the Mac, Big Model on Strix Halo)](#option-2-asymmetric-task-routing-small-model-on-the-mac-big-model-on-strix-halo)
     - [Option 3: Model Sharding Across Both Machines (llama.cpp RPC)](#option-3-model-sharding-across-both-machines-llamacpp-rpc)
@@ -39,6 +42,8 @@
   - [hipEngine on gfx1151 (Strix Halo)](#hipengine-on-gfx1151-strix-halo)
   - [Magnitude on gfx1151 (Strix Halo)](#magnitude-on-gfx1151-strix-halo)
   - [Gufo on gfx1151 (Strix Halo)](#gufo-on-gfx1151-strix-halo)
+  - [faf on gfx1151 (Strix Halo)](#faf-on-gfx1151-strix-halo)
+  - [Talus on gfx1151 (Strix Halo)](#talus-on-gfx1151-strix-halo)
   - [llama-halo-hybrid (Strix Halo + Discrete GPU)](#llama-halo-hybrid-strix-halo--discrete-gpu)
   - [Using the NPU (XDNA2)](#using-the-npu-xdna2)
     - [Requirements](#requirements)
@@ -56,6 +61,12 @@ This is a hardware-specific companion to [RUNTIMES.md](./RUNTIMES.md) — that d
 Strix Halo has no discrete VRAM. The Radeon 8060S iGPU (gfx1151, RDNA 3.5, 40 compute units) shares the same LPDDR5X pool as the CPU. Linux will often report something absurd like **1 GiB of "VRAM"** — that is _not_ your ceiling. That 1 GiB is a small BIOS-carved framebuffer; the GPU actually reaches the rest of system memory through a much larger **GTT/TTM aperture**, sized by kernel boot parameters, not the BIOS framebuffer setting. Don't panic at `rocm-smi` showing 1 GiB — check the GTT limit instead.
 
 This matters because it's the whole reason "how much VRAM do I have" is a _kernel config_ question on this hardware, not a hardware spec question — and it's the first thing every setup guide gets wrong if you skip it.
+
+### Prefill Is the Part You'll Actually Feel
+
+Decode speed (tokens/sec while a model is writing) on Strix Halo is roughly competitive with Blackwell-class hardware like NVIDIA's DGX Spark — but **prefill** (reading everything you hand the model before it writes a single word) is where the gap is real: one head-to-head measured Strix Halo-class hardware taking over **2x longer** to start answering on a large prompt (~130K tokens: roughly 3+ minutes here versus ~80 seconds on a Spark). The Spark's advantage comes from NVFP4-tuned Blackwell tensor cores accelerating exactly this step — a trick with no AMD equivalent today (see [What Actually Works on Strix Halo](#what-actually-works-on-strix-halo-and-what-doesnt)).
+
+**Prefix caching is what hides this most of the time.** Once an engine has processed a prompt once, it keeps the resulting KV state (in RAM, or on NVMe for some engines — see [faf](#faf-on-gfx1151-strix-halo) and [Talus](#talus-on-gfx1151-strix-halo) below) and only reprocesses what's new on the next turn. A follow-up question in an otherwise-unchanged chat can start answering in about a second, regardless of how big the original prompt was. You pay the full prefill cost specifically when: starting a **new chat** with a large paste or codebase, **switching models** (evicts the cache), **restarting the server**, or **running out of memory** under load (the engine has to evict cached state to make room). Keep long-lived sessions where you can — the first message in a new chat is the one that's slow, not every message in it.
 
 ## BIOS Configuration
 
@@ -308,6 +319,10 @@ This complements — and updates — the hardware-specific recommendations alrea
 
 Always check the actual on-disk size and context-length trade-off for the _specific_ quant file you pick against the KV-cache table above — "it downloaded" isn't the same as "it fits with the context length you actually need."
 
+### A Note on Pricing (Checked 2027-01-02)
+
+128GB-class Strix Halo boards got noticeably more expensive through late 2026 — one pricing tracker cited in a recent hardware-comparison video put the rise at **70%+ since mid-2026**, and TrendForce (an independent memory-market research firm) isn't projecting LPDDR5X price relief before **2028**. If 128GB is genuinely the right fit for what you're doing, "wait for it to come down" doesn't look like good advice right now. This is a single, fast-moving secondhand claim, not something verified against a live pricing tracker here — recheck before leaning on it.
+
 ## Which Model for Which Purpose, at a 96GB GPU Budget
 
 Everything above sizes for the full 128GB box (112-124GB via the GTT/TTM parameters). This section instead targets the **96GB carve-out this repo's BosGameM5 actually runs day-to-day** (the figure [ORCHESTRATION.md](./ORCHESTRATION.md) calls the "96 GiB GPU carve-out" throughout its LM Studio sections) — tighter than the 112GB "Desktop" profile above, so a model whose weights alone approach 90GB leaves little to no room for KV cache or the OS, regardless of how comfortably it fits at 120GB+.
@@ -468,6 +483,8 @@ Everything above this point is about _running_ models. This box's ROCm setup and
 
 **Not yet available for the Mac Mini side of this setup:** Unsloth's own docs are explicit that Apple Silicon (MLX) training is "coming soon," not shipped — today a Mac can only serve/chat with models via Unsloth Studio, not train them. That reinforces rather than complicates the split this document already recommends in [Combining with a Second Machine](#combining-with-a-second-machine-eg-a-mac-mini) below: train here on Strix Halo, run inference on either machine.
 
+**Expect Blackwell-class hardware to still fine-tune faster.** One head-to-head (the same QLoRA job, same resulting model quality, run on both a Strix Halo box and an NVIDIA DGX Spark) measured the Spark finishing in roughly a third of the wall-clock time — a run that takes one night here is closer to a long weekend there. That's worth knowing if you fine-tune routinely, but for occasional QLoRA runs "takes longer" is the accurate framing, not "doesn't work."
+
 ## Combining with a Second Machine (e.g. a Mac Mini)
 
 A 16GB Mac Mini M4 and this 128GB Strix Halo box are a genuinely useful pair, but not because you literally glue their memory together into one giant pool — a 16GB contribution is a rounding error next to 128GB, and (as [Option 3](#option-3-model-sharding-across-both-machines-llamacpp-rpc) below explains) combining them that way makes everything run at the speed of your _network link_, not your fastest machine. The two setups that are actually worth doing are running them as **two independent lanes** (more throughput) or **two asymmetric roles** (small/fast + large/capable). Both are things you can wire into the harnesses in [CLI.md](./CLI.md) today with zero extra tooling.
@@ -475,6 +492,12 @@ A 16GB Mac Mini M4 and this 128GB Strix Halo box are a genuinely useful pair, bu
 **For the Mac Mini's own setup** — installing MLX, sizing its GPU memory ceiling, model recommendations for 16GB, and exposing it to the network — see the dedicated [MAC-MINI-M4.md](./MAC-MINI-M4.md). The rest of this section covers how the two machines fit together; that document covers the Mac side in the same depth this one covers Strix Halo.
 
 **Adding a third, weaker machine to the mix** (e.g. an older Nvidia laptop) — see [ORCHESTRATION.md](./ORCHESTRATION.md), which extends the three options below to a three-machine fleet and covers wiring all of them into Hermes Agent and DeepSeek Harness at once.
+
+### How Many Agents Fit on This Box Alone First
+
+Before reaching for a second machine, know what running more agents costs you on this one. Multi-slot engines scale aggregate throughput sub-linearly as concurrent agents increase, and per-agent speed drops faster here than on NVFP4-class hardware: one comparison measured 8 concurrent agents finishing a job in roughly double the wall-clock time of an NVIDIA DGX Spark doing the same, with each Strix Halo agent individually writing at under half the speed it got running alone.
+
+[faf's](#faf-on-gfx1151-strix-halo) own published multi-slot numbers on this chip class make the shape concrete (Qwen4-35B-A3B, `BF16` KV, `T=0.6`, aggregate decode tok/s): **~119** solo → **~157** at 2 slots → **~242** at 8 slots → **~339** at 16 slots. That's roughly 2x total throughput by 8 concurrent agents, which sounds good until you divide it back out — each of those 8 agents is individually getting ~30 tok/s, about a quarter of the solo speed. If you're running one or two agents, none of this matters much. If you want four to eight going all day, budget for that per-agent slowdown rather than assuming throughput scales for free, and see [Option 1](#option-1-more-agents-no-extra-tooling-recommended-starting-point) below before assuming the fix is a fancier multi-slot engine rather than a second box.
 
 ### Option 1: More Agents, No Extra Tooling (Recommended Starting Point)
 
@@ -719,6 +742,41 @@ Serves an OpenAI-compatible `/v1/chat/completions` at `localhost:8080` — works
 
 **Trade-off versus LM Studio:** you lose "download any GGUF off Hugging Face" — Mistral-Small-4-119B-2603, Kolibri-1, and other oddball/abliterated models already in this repo's collection aren't on Gufo's list, and adding one means writing or trusting an extension (`gufo extension install <name>`) rather than just pointing at a file. In exchange you get per-model correctness verification and RDNA-3.5-specific tuning neither LM Studio nor a stock llama.cpp build does for you. Best read as a second engine for the handful of "serious daily driver" models it does support — its list overlaps with `qwen4-35b-a3b` and `qwen3.8-27b` already recommended above — not a replacement for LM Studio's broader catalog. Not yet benchmarked against this repo's own LM Studio/Vulkan numbers on this exact box.
 
+## faf on gfx1151 (Strix Halo)
+
+[faf](https://github.com/Cheblan/faf) (AGPL-3.0, cloned locally at `/com.github/Cheblan/faf`) is a from-scratch C++/HIP engine aimed squarely at **multiple concurrent coding agents sharing one Strix Halo box** — the same niche hipEngine and vLLM target above, but like Gufo, through a small, curated model list rather than "load any GGUF."
+
+```bash
+(set -o pipefail && curl -fsSL https://raw.githubusercontent.com/Cheblan/faf/main/install.sh | bash)
+sudo systemctl start faf-server   # plus faf-webui if you installed the Web UI
+curl -sS http://127.0.0.1:5300/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"max_tokens":128,"messages":[{"role":"user","content":"How do I print the current Git branch?"}]}'
+```
+
+**Models:** `ThinkingCap Qwen4-35B-A3B` (Speedy, ~44.5 GiB, fits 64GB; Near-Native/Q8 ~56.3 GiB), `Mistral 5 Nano` (Speedy HT4 ~53.5 GiB, or a community HT3 pack that fits 64GB machines), and `ThinkingCap Qwen 3.8 Flash Next` (~114.7 GiB, needs the full 128GB) — each with a 1M-token context window (512K for Flash Next) split across up to 16 concurrent slots sharing a fixed KV pool.
+
+**How it shares the GPU across agents:** it chunks prefill (8,192 tokens/chunk for Qwen, 16,384 for Mistral 5, dropping to 512 under contention) so one agent's giant prompt doesn't block everyone else, reuses KV state across turns via paged/RAM/NVMe snapshots (the prefix-caching mechanism [flagged above](#prefill-is-the-part-youll-actually-feel)), and uses speculative decoding. Its own published multi-slot numbers are the concrete data point behind [How Many Agents Fit on This Box Alone First](#how-many-agents-fit-on-this-box-alone-first) above.
+
+**Versus a stock llama.cpp build:** one side-by-side in the sourced comparison video found faf roughly **2x faster** than llama.cpp on the same Qwen4 coding job on this class of hardware — a concrete reminder that engine choice, not just the chip, decides a large share of real-world throughput. Self-reported by the video's author, not independently reproduced on this repo's own box.
+
+**Flags before exposing this beyond your own machine:** AGPL-3.0 (like hipEngine above — fine for local/personal use, relevant if you modify and serve it to others over a network), and the Web UI has **no password by default** — restrict it to trusted devices before starting `faf-webui`.
+
+## Talus on gfx1151 (Strix Halo)
+
+[Talus](https://github.com/nsbradley88/talus-public) (MIT, cloned locally at `/com.github/nsbradley88/talus-public`) is a Rust engine forked from [Strata](#strata-on-gfx1151-strix-halo) above — the Rust host/server is new, the HIP kernels are re-tuned specifically for gfx1151. Unlike faf and Gufo it serves **exactly one model at a time**, trading multi-slot concurrency for a narrower, more deeply tuned target.
+
+**Models:** Qwen3.8-27B, Qwen3.8-Flash-Next, GLM-5.3-Flash, MiMo-V2.6-Flash, Laguna-S-2.1, Qwen4-35B-A3B, plus DeepSeek V4.1 Flash as a disk-streamed Preview — each ships its own speculative-decoding drafter (MTP heads, DFlash/DFlash2 drafters, or n-gram/prompt-lookup drafting, model-dependent). GLM-5.3-Flash and MiMo-V2.6-Flash need the GPU memory pool raised via the same kind of kernel parameter as [Sizing the GTT Aperture](#sizing-the-gtt-aperture-for-128gb) above — `talus setup` offers to change it, shows the diff, asks first, and never reboots on its own.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nsbradley88/talus-public/main/install.sh | bash
+# then: talus setup   (pick/download a model)  →  talus start / talus status
+```
+
+**Measured (project's own numbers, Framework Desktop, ~125-148W):** on Qwen3.8-27B, Talus reports beating both a patched llama.cpp build and Gufo on code/edit/prompt-processing throughput in its own published cross-engine table. Self-reported, not independently reproduced on this repo's own box, and measured against a specific Gufo/llama.cpp build and quant that may not match what you have installed — treat the comparison as directional, not a guarantee.
+
+**Known issue worth knowing before you hit it:** Laguna-S-2.1 can lose track of content near an edited/regenerated point in conversations over ~2,600 tokens, with no error shown (fix lands in 2.1); MiMo-V2.6-Flash can't restore saved conversation slots. Track [nsbradley88/talus-public](https://github.com/nsbradley88/talus-public) issues #24/#25 if you hit either.
+
 ## llama-halo-hybrid (Strix Halo + Discrete GPU)
 
 [llama-halo-hybrid](https://github.com/sixvolts/llama-halo-hybrid) (cloned locally at `/com.github/sixvolts/llama-halo-hybrid`) is a llama.cpp fork, not a new engine — it keeps upstream's models/tools/CLI and adds kernels and scheduling for splitting a large MoE model across **Strix Halo's iGPU plus an added discrete Radeon card** (PCIe riser, Oculink, or a USB4/Thunderbolt dock), putting the dense trunk, KV cache, and early-layer experts on the discrete card's VRAM and the rest of the experts in the APU's GTT. Its own ROCm/HIP build is what the project actually tests; Vulkan and CUDA backends still compile but are untested by the maintainer.
@@ -794,6 +852,7 @@ Both are worth knowing exist; neither is where to start if your goal is "get som
 - **Considering a video-gen model (e.g. LTX-2.5) on this box.** Memory-wise it fits comfortably: LTX-2.5 is a 22B-parameter DiT plus a Gemma-4 12B text encoder, ~35GB at 8-bit, well inside 128GB with room to spare — unlike the Mac Mini, where it doesn't fit at all (see [MAC-MINI-M4.md's Troubleshooting](./MAC-MINI-M4.md#troubleshooting-and-gotchas)). What's genuinely unverified is **ROCm/gfx1151 maturity for this specific architecture** — this document's ROCm notes are all LLM-serving experience (llama.cpp, vLLM); a video DiT runs through ComfyUI/diffusers instead and exercises different kernels (3D convolutions, long-sequence attention over video latents) that may or may not be solid on gfx1151 yet. Treat this as an open question to check (ComfyUI + ROCm compatibility for LTX-2.5 specifically), not a confirmed-working setup, before investing time in it.
 - **Tempted by [tandem.cpp](./RUNTIMES.md#tandemcpp-installation)'s VRAM-expert-cache trick for a huge MoE model?** Not ready for this box: its AMD path is HIP-only, tuned and tested on a discrete gfx1100 card (RX 7900 XTX), with no mention anywhere of gfx1151 or integrated/unified memory. [Colibri](./RUNTIMES.md#colibri-installation) (category 4 above) solves the same problem and already has a confirmed Vulkan path here.
 - **Tempted by `ik_llama.cpp`'s reputation for MoE CPU/GPU offload?** Don't bother looking — its own README explicitly refuses ROCm, Vulkan, Metal, and pre-Turing Nvidia issues; only CPU and CUDA (Turing+) are supported. Nothing here runs on this box. [ROCmFPX](#models-built-or-tuned-specifically-for-this-hardware) and [Colibri](./RUNTIMES.md#colibri-installation) are the actual AMD equivalents for that use case.
+- **Don't want to hand-build llama.cpp or vLLM from scratch?** [kyuz0/amd-strix-halo-toolboxes](https://github.com/kyuz0/amd-strix-halo-toolboxes) (~2k GitHub stars) packages ready-made Podman/Docker container images for both, tuned for gfx1151 specifically — a turnkey alternative to [Building llama.cpp for gfx1151](#building-llamacpp-for-gfx1151) and [vLLM on ROCm](#vllm-on-rocm-for-concurrentthroughput-workloads) above if you just want something running today, at the cost of the control those hand-built paths give you.
 
 ## Sources
 
@@ -825,5 +884,9 @@ Both are worth knowing exist; neither is where to start if your goal is "get som
 - [AMD ROCm documentation — Strix Halo system optimization](https://rocm.docs.amd.com/en/docs-7.2.0/how-to/system-optimization/strixhalo.html) — AMD's own guidance on BIOS UMA sizing vs. `ttm.pages_limit`/`ttm.page_pool_size`, the `amd-ttm` helper, and minimum kernel version.
 - [dev.webonomic.nl — Setting up unified memory for Strix Halo correctly on Ubuntu 25.04/25.10](https://dev.webonomic.nl/setting-up-unified-memory-for-strix-halo-correctly-on-ubuntu-25-04-or-25-10) — exact `ttm.pages_limit`/`ttm.page_pool_size` GRUB values and verification command.
 - [BOSGAME — Mini PC VRAM: why the number looks wrong](https://www.bosgame.com/blogs/news/mini-pc-vram-why-the-number-looks-wrong) and [ServeTheHome — Bosgame M5 review](https://www.servethehome.com/bosgame-m5-amd-ryzen-ai-max-395-128gb-ai-desktop-review/) — BOSGAME M5's BIOS `UMA_SPECIFIED`/UMA Frame Buffer Size option and its 96GB ceiling on the 128GB configuration.
+- [Cheblan/faf](https://github.com/Cheblan/faf) — the engine's own README and `docs/BENCHMARKS.md`, the source for [faf on gfx1151 (Strix Halo)](#faf-on-gfx1151-strix-halo) and the multi-slot concurrency numbers in [How Many Agents Fit on This Box Alone First](#how-many-agents-fit-on-this-box-alone-first); self-reported by the project, not independently reproduced here.
+- [nsbradley88/talus-public](https://github.com/nsbradley88/talus-public) — the engine's own README, the source for [Talus on gfx1151 (Strix Halo)](#talus-on-gfx1151-strix-halo), including its self-reported cross-engine benchmark table; not independently reproduced here.
+- [kyuz0/amd-strix-halo-toolboxes](https://github.com/kyuz0/amd-strix-halo-toolboxes) — ready-made llama.cpp/vLLM container toolboxes for gfx1151, flagged in [Troubleshooting and Gotchas](#troubleshooting-and-gotchas).
+- A user-provided transcript of a YouTube hardware-comparison video (a Bosgame M5 — this document's own box — versus an NVIDIA DGX Spark, checked 2027-01-02) — the source for [Prefill Is the Part You'll Actually Feel](#prefill-is-the-part-youll-actually-feel), [How Many Agents Fit on This Box Alone First](#how-many-agents-fit-on-this-box-alone-first)'s cross-hardware comparison, the faf-vs-llama.cpp anecdote, the fine-tuning speed comparison in [Fine-Tuning with Unsloth](#fine-tuning-with-unsloth), the [pricing note](#a-note-on-pricing-checked-2027-01-02), and the faf/Talus project names themselves; none of its specific numbers were independently reproduced on this repo's own box.
 
 This document was assembled from the above sources; none of it was independently benchmarked on the author's own hardware — treat the specific numbers (throughput, exact GTT sizing) as a well-sourced starting point to verify on your own box, not a guarantee.
