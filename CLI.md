@@ -8,6 +8,7 @@
   - [Installing All AI CLI Tools](#installing-all-ai-cli-tools)
   - [Installing Bash Completion for All CLI Tools](#installing-bash-completion-for-all-cli-tools)
   - [Enabling Bash Completion for Zsh](#enabling-bash-completion-for-zsh)
+  - [Running Harnesses in the Cloud (Cloudroom)](#running-harnesses-in-the-cloud-cloudroom)
   - [Aider CLI](#aider-cli)
     - [Using Aider with Local LLMs via LM Studio](#using-aider-with-local-llms-via-lm-studio)
     - [Aider Config Gists (LM Studio)](#aider-config-gists-lm-studio)
@@ -306,6 +307,28 @@ fpath=(~/.local/share/zsh/site-functions $fpath)
 autoload -Uz compinit && compinit
 autoload -Uz bashcompinit && bashcompinit
 ```
+
+## Running Harnesses in the Cloud (Cloudroom)
+
+[Cloudroom](https://github.com/davidondrej/cloudroom) (Apache 2.0, cloned locally at `/com.github/davidondrej/cloudroom`) isn't itself an agent harness — it's a supervisor that runs the harnesses below (Claude Code, Codex, Pi, DeepSeek Harness, OpenCode, Kimi Code, Antigravity, Grok Build, and others — 7 harnesses over 4 native protocols per its own docs at the time of writing) each in its own isolated cloud sandbox with its own Git branch, with a desktop app (macOS 13+, Linux x64, Windows 11) talking to it. The harness itself still owns its agent loop, tools, inference, and login; Cloudroom core, a Rust service, owns the sandbox, the process, the queue, recorded history, and recovery.
+
+**The feature that motivates it: teleport.** A running session isn't pinned to one machine — Cloudroom can freeze a session's native history, move it, and resume it elsewhere with the same chat, model, and effort, moving a running agent between your own Mac and the cloud. A CLI harness normally runs in one terminal on one machine and stops when that machine sleeps; this is the specific problem Cloudroom exists to remove.
+
+**Three ways to run it:**
+
+- **Managed:** download the desktop app from the [latest release](https://github.com/davidondrej/cloudroom/releases/latest), point it at cloudroom.dev's hosted core — no server of your own.
+- **Self-hosted core** (Ubuntu 24.04), then connect the desktop app to your server's own URL/token — see the project's [setup guide](https://github.com/davidondrej/cloudroom/blob/main/core/docs/setup.md):
+
+  ```sh
+  curl -fsSL https://cloudroom.dev/install.sh -o install.sh
+  sudo bash install.sh
+  ```
+
+- **Build from source:** the Rust core needs 1.89+ (`cd core && cargo build --locked --release`); the GUI is built on [BB](https://github.com/get-bb/bb) — see the repo's `gui/README.md`.
+
+**Security model, worth reading before self-hosting:** agents run as a separate, non-admin Linux user; every API request needs a secret token, and the API listens only on localhost unless you put it behind HTTPS yourself; agents run **without approval prompts**, so the project's own advice is to give each trusted user a separate machine rather than share one. History stays on your own server's disk either way, self-hosted or managed.
+
+**Relevance to this repo:** every harness Cloudroom wraps that's already documented below (Claude CLI, Codex CLI, DeepSeek Harness CLI, Oh My Pi CLI, Kimi Code CLI, Antigravity CLI, OpenCode CLI, Grok Build CLI) keeps its own config/login/model selection exactly as documented in its own section — Cloudroom only changes where the session's process and history live, not how the harness itself is configured. Not yet set up or used on this repo's own machines; treat this as "know it exists," not a verified local workflow.
 
 ## Aider CLI
 
